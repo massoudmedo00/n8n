@@ -119,11 +119,16 @@ Most orders arrive as "شحال؟" or "حاب" in Messenger or comments, and slo
 
 When you can run code, turn the TikTok script into an actual vertical video the merchant can upload as-is. Many sellers never film the script because editing is the hard part — a finished MP4 removes that step.
 
-1. Write a `spec.json` next to where the video goes. One scene per script row, same durations (total ≈ 30 s), `text` = that row's on-screen text (short — it's read in under a second). Use the styles: `hook` for 0–3 s, `price` for the offer (`text` = new price, `old` = old price if there is one, struck through), `cta` for the last scene (`text` = how to order, `sub` = الدفع عند الاستلام • 58 ولاية), `normal` for the rest. Add `brand` (page name) when known.
-2. Images: pass the merchant's product photos in `images` and pick the best photo per scene with `image` (index). With no photos the video still works on a colored background — pick an `accent` color that suits the product — but tell the merchant that real photos sell much better.
+1. Write a `spec.json` next to where the video goes. One scene per script row, same durations (total ≈ 30 s). Fields per scene: `duration`, `text`, optional `sub` (smaller second line), `image` (photo index), `style`:
+   - `hook` (0–3 s): ≤ 5–6 words — it gets at most 2 lines at the top of the screen.
+   - `normal`: `text` ≤ ~5 words, details go in `sub`. Put French terms in `sub` rather than mixing a long French phrase into an Arabic line — mixed lines wrap awkwardly.
+   - `price`: `text` = new price ("12 900 دج"), `old` = old price (struck through), `sub` = a short extra (e.g. "garantie 6 mois").
+   - `cta` (last scene): `text` = how to order, `sub` = "الدفع عند الاستلام • 58 ولاية".
+   Top level: `output`, `brand` (page name), `accent` (hex color that suits the product), `images`.
+2. Images: pass the merchant's product photos in `images` and pick per scene the photo that matches what the line says (e.g. the fries close-up for the hook). The layout keeps text above and below the photo, so any photo works. With no photos the video still works on a colored background, but tell the merchant real photos sell much better.
 3. Audio: if the merchant sends a recorded voice-over (them reading the Darja voice-over column on their phone) or a music file, pass `voiceover` / `music`. Otherwise the video has a silent track, and the notes should tell them to add a trending sound inside TikTok/Instagram (which also helps reach) or record the voice-over.
-4. Run `python scripts/make_reel.py spec.json` (needs ffmpeg and Pillow with raqm; takes ~30–60 s). Paths in the spec are relative to the spec file.
-5. Grab 3–4 frames (`ffmpeg -ss <t> -i reel.mp4 -frames:v 1 frame.png`) and look at them before delivering: text readable, not covering the product, prices correct.
+4. Run `python scripts/make_reel.py spec.json --preview` (needs ffmpeg and Pillow with raqm; ~30–60 s). Paths in the spec are relative to the spec file, so copy the photos next to it or use absolute paths.
+5. Open the `.preview.png` it writes (one frame per scene) and check: text readable and not cut, prices and phone number in the right order, nothing important hidden. Fix the spec and re-render if needed.
 
 Keep the script's live-action storyboard in Section 2 anyway: a video they film themselves (hands, unboxing, demo) usually beats a photo slideshow, and the MP4 is the version they can post today.
 

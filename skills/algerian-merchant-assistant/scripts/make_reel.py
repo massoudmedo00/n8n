@@ -2,7 +2,8 @@
 """Render a vertical 1080x1920 Reels/TikTok video from product photos + on-screen text.
 
 Usage:
-    python make_reel.py spec.json
+    python make_reel.py spec.json [--preview]
+    (--preview also saves <video>.preview.png, one frame per scene, to check the layout)
 
 spec.json (paths are relative to the spec file):
 {
@@ -36,6 +37,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, features
 
 W, H, FPS = 1080, 1920, 30
+# Layout (fractions of height): brand ~0.04-0.07, hook band ~0.08-0.25,
+# photo band 0.27-0.67 (centered at PHOTO_CY), text band 0.70-0.95.
+PHOTO_CY = 0.47
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = os.path.join(HERE, "..", "assets", "fonts", "Cairo-ExtraBold.ttf")
 
@@ -82,15 +86,15 @@ def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def text_block(text, size, max_w, fill, box=None, stroke=0, pad=40, radius=36, strike=False):
+def text_block(text, size, max_w, fill, box=None, stroke=0, pad=40, radius=36, strike=False, max_lines=3):
     """Render centered multi-line text (optionally on a rounded box) to an RGBA image."""
     text = clean(text)
     probe = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
     fnt = font(size)
-    # shrink until it fits in at most 3 lines
+    # shrink until it fits in max_lines lines
     while True:
         lines = wrap(text, fnt, max_w - 2 * pad, probe)
-        if len(lines) <= 3 or size < 40:
+        if len(lines) <= max_lines or size < 40:
             break
         size -= 6
         fnt = font(size)
@@ -136,7 +140,7 @@ def scene_background(img, accent):
         return Image.fromarray(grad.astype(np.uint8)), None
     bg = cover(img, W, H).filter(ImageFilter.GaussianBlur(40))
     bg = Image.blend(bg, Image.new("RGB", (W, H), (0, 0, 0)), 0.45)
-    fg = contain(img, int(W * 0.92), int(H * 0.62))
+    fg = contain(img, int(W * 0.90), int(H * 0.40))
     return bg, fg
 
 
@@ -156,25 +160,25 @@ def paste_scaled(frame, layer, cx, cy, scale):
 def build_layers(scene, accent, has_image=True):
     style = scene.get("style", "normal")
     # with a product photo, text sits under it; without one, it moves up to fill the screen
-    y_main, y_sub = (0.80, 0.90) if has_image else (0.48, 0.62)
+    y_main, y_sub = (0.80, 0.91) if has_image else (0.48, 0.62)
     acc = hex_rgb(accent)
     text, sub = scene.get("text", ""), scene.get("sub")
     layers = []  # (image, cx, cy, kind)
     if style == "hook":
-        layers.append((text_block(text, 110, W - 80, (255, 255, 255, 255), box=(0, 0, 0, 170), stroke=4), W / 2, H * 0.22, "pop"))
+        layers.append((text_block(text, 104, W - 80, (255, 255, 255, 255), box=(0, 0, 0, 170), stroke=4, max_lines=2), W / 2, H * (0.165 if has_image else 0.40), "pop"))
     elif style == "price":
-        py = 0.78 if has_image else 0.50
+        py = 0.81 if has_image else 0.50
         layers.append((text_block(text, 150, W - 120, (20, 20, 20, 255), box=(255, 214, 10, 255)), W / 2, H * py, "pop"))
         if scene.get("old"):  # old price, struck through, above the new one
-            layers.append((text_block(scene["old"], 64, W - 200, (255, 255, 255, 255), box=(0, 0, 0, 170), strike=True), W / 2, H * (py - 0.11), "pop_late"))
+            layers.append((text_block(scene["old"], 64, W - 200, (255, 255, 255, 255), box=(0, 0, 0, 170), strike=True), W / 2, H * (py - 0.095), "pop_late"))
         if sub:
-            layers.append((text_block(sub, 60, W - 160, (255, 255, 255, 255), box=(0, 0, 0, 170)), W / 2, H * (py + 0.10), "pop_late"))
+            layers.append((text_block(sub, 60, W - 160, (255, 255, 255, 255), box=(0, 0, 0, 170)), W / 2, H * (py + 0.09), "pop_late"))
     elif style == "cta":
-        layers.append((text_block(text, 92, W - 80, (255, 255, 255, 255), box=acc + (240,)), W / 2, H * y_main, "pulse"))
+        layers.append((text_block(text, 92, W - 80, (255, 255, 255, 255), box=acc + (240,), max_lines=2), W / 2, H * y_main, "pulse"))
         if sub:
             layers.append((text_block(sub, 60, W - 160, (255, 255, 255, 255), box=(0, 0, 0, 170)), W / 2, H * y_sub, "pop_late"))
     else:
-        layers.append((text_block(text, 84, W - 100, (255, 255, 255, 255), box=(0, 0, 0, 175), stroke=2), W / 2, H * y_main, "pop"))
+        layers.append((text_block(text, 84, W - 100, (255, 255, 255, 255), box=(0, 0, 0, 175), stroke=2, max_lines=2), W / 2, H * y_main, "pop"))
         if sub:
             layers.append((text_block(sub, 56, W - 160, (255, 255, 255, 255), box=acc + (230,)), W / 2, H * y_sub, "pop_late"))
     return layers
@@ -219,7 +223,7 @@ def render(spec_path):
                 z = 1.0 + 0.08 * (f / max(1, n - 1))
                 fz = fg.resize((int(fg.width * z), int(fg.height * z)), Image.BILINEAR)
                 dx = int(8 * math.sin(t * 20)) if shake and t < 0.4 else 0
-                frame.paste(fz, (int((W - fz.width) / 2) + dx, int(H * 0.40 - fz.height / 2)))
+                frame.paste(fz, (int((W - fz.width) / 2) + dx, int(PHOTO_CY * H - fz.height / 2)))
             for layer, cx, cy, kind in layers:
                 if kind == "pop":
                     p = min(1, t / 0.25)
@@ -230,7 +234,7 @@ def render(spec_path):
                 else:  # pulse
                     s = (ease_out_back(min(1, t / 0.25)) if t < 0.25 else 1 + 0.04 * math.sin(t * 2 * math.pi * 1.5))
                 paste_scaled(frame, layer, cx, cy, s)
-            if brand is not None:
+            if brand is not None and not shake:  # the hook gets the top of the screen to itself
                 frame.alpha_composite(brand, (int(W / 2 - brand.width / 2), 70))
             # thin progress bar at the very top keeps people watching to the end
             d = ImageDraw.Draw(frame)
@@ -256,9 +260,32 @@ def render(spec_path):
     subprocess.run(cmd, check=True)
     os.remove(tmp_video)
     print(f"Wrote {out} ({total:.1f}s, {W}x{H})")
+    return out, scenes
+
+
+def contact_sheet(video, scenes):
+    """Save <video>.preview.png: one frame from the middle of every scene, side by side."""
+    t, frames = 0.0, []
+    for sc in scenes:
+        mid = t + float(sc["duration"]) * 0.6
+        t += float(sc["duration"])
+        png = f"{video}.f{len(frames)}.png"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.2f}", "-i", video,
+                        "-frames:v", "1", "-vf", "scale=270:480", png], check=True)
+        frames.append(png)
+    sheet = Image.new("RGB", (270 * len(frames), 480))
+    for i, png in enumerate(frames):
+        sheet.paste(Image.open(png), (270 * i, 0))
+        os.remove(png)
+    path = os.path.splitext(video)[0] + ".preview.png"
+    sheet.save(path)
+    print(f"Preview: {path}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if a != "--preview"]
+    if len(args) != 1:
         sys.exit(__doc__)
-    render(sys.argv[1])
+    video, scenes = render(args[0])
+    if "--preview" in sys.argv:
+        contact_sheet(video, scenes)
