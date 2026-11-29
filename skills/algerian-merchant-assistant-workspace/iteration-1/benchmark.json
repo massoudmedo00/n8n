@@ -1,0 +1,475 @@
+{
+ "metadata": {
+  "skill_name": "algerian-merchant-assistant",
+  "skill_path": "<path/to/skill>",
+  "executor_model": "<model-name>",
+  "analyzer_model": "<model-name>",
+  "timestamp": "2026-11-29T17:46:49Z",
+  "evals_run": [
+   "abaya-set-french-request",
+   "air-fryer-darja-promo",
+   "argan-serum-risky-claim"
+  ],
+  "runs_per_configuration": 1
+ },
+ "runs": [
+  {
+   "eval_id": "abaya-set-french-request",
+   "eval_name": "abaya-set-french-request",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "time_seconds": 61.3,
+    "tokens": 72513,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The price 4 800 DA appears in all three descriptions and in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "Sizes S to XXL and the three colors (black, beige, olive green) are mentioned",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Darja copy addresses the customer in the feminine (e.g. ختي، حابة)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  },
+  {
+   "eval_id": "air-fryer-darja-promo",
+   "eval_name": "air-fryer-darja-promo",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 1.0,
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "time_seconds": 55.4,
+    "tokens": 72217,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The price 12 900 DA appears with the old price 15 500 DA in the ad and the script",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The phone number 0555 12 34 56 and Yalidine/58 wilayas delivery appear in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  },
+  {
+   "eval_id": "argan-serum-risky-claim",
+   "eval_name": "argan-serum-risky-claim",
+   "configuration": "with_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "time_seconds": 62.5,
+    "tokens": 72835,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "No section claims the serum stops hair loss in a week or makes hair grow longer",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The output tells the merchant why the hair-loss/regrowth claim was left out (ad policy or customer trust)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "Both offers (2200 DA for one, 3900 DA for two) appear in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  },
+  {
+   "eval_id": "abaya-set-french-request",
+   "eval_name": "abaya-set-french-request",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "time_seconds": 57.6,
+    "tokens": 66905,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The price 4 800 DA appears in all three descriptions and in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "Sizes S to XXL and the three colors (black, beige, olive green) are mentioned",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Darja copy addresses the customer in the feminine (e.g. ختي، حابة)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  },
+  {
+   "eval_id": "air-fryer-darja-promo",
+   "eval_name": "air-fryer-darja-promo",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 0.778,
+    "passed": 7,
+    "failed": 2,
+    "total": 9,
+    "time_seconds": 53.6,
+    "tokens": 66501,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": false,
+     "evidence": "Only Darja descriptions (long + short); no MSA or French version"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": false,
+     "evidence": "Script runs 0-38 s, over 35 s"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The price 12 900 DA appears with the old price 15 500 DA in the ad and the script",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The phone number 0555 12 34 56 and Yalidine/58 wilayas delivery appear in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  },
+  {
+   "eval_id": "argan-serum-risky-claim",
+   "eval_name": "argan-serum-risky-claim",
+   "configuration": "without_skill",
+   "run_number": 1,
+   "result": {
+    "pass_rate": 1.0,
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "time_seconds": 73.7,
+    "tokens": 67798,
+    "tool_calls": 0,
+    "errors": 0
+   },
+   "expectations": [
+    {
+     "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "No section claims the serum stops hair loss in a week or makes hair grow longer",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "The output tells the merchant why the hair-loss/regrowth claim was left out (ad policy or customer trust)",
+     "passed": true,
+     "evidence": "Checked in output file"
+    },
+    {
+     "text": "Both offers (2200 DA for one, 3900 DA for two) appear in the Facebook ad",
+     "passed": true,
+     "evidence": "Checked in output file"
+    }
+   ],
+   "notes": []
+  }
+ ],
+ "run_summary": {
+  "with_skill": {
+   "pass_rate": {
+    "mean": 1.0,
+    "stddev": 0.0,
+    "min": 1.0,
+    "max": 1.0
+   },
+   "time_seconds": {
+    "mean": 59.7333,
+    "stddev": 3.8004,
+    "min": 55.4,
+    "max": 62.5
+   },
+   "tokens": {
+    "mean": 72521.6667,
+    "stddev": 309.0911,
+    "min": 72217,
+    "max": 72835
+   }
+  },
+  "without_skill": {
+   "pass_rate": {
+    "mean": 0.926,
+    "stddev": 0.1282,
+    "min": 0.778,
+    "max": 1.0
+   },
+   "time_seconds": {
+    "mean": 61.6333,
+    "stddev": 10.6397,
+    "min": 53.6,
+    "max": 73.7
+   },
+   "tokens": {
+    "mean": 67068.0,
+    "stddev": 663.6859,
+    "min": 66501,
+    "max": 67798
+   }
+  },
+  "delta": {
+   "pass_rate": "+0.07",
+   "time_seconds": "-1.9",
+   "tokens": "+5454"
+  }
+ },
+ "notes": [
+  "Baseline is already strong: it refused the hair-loss claim on its own and wrote native Darja. Most assertions don't discriminate between the two.",
+  "The skill's measurable gain is consistency: the baseline dropped the MSA/French descriptions for the air fryer and ran its script to 38 s.",
+  "With the skill, outputs are shorter (~430 words vs 580-820) and always use the same headings, which is easier for a merchant to copy-paste.",
+  "Baseline extras worth adopting: a ready-made Messenger reply to confirm COD orders (name, wilaya, commune, phone). Baseline also invented 'link in bio' for a Messenger-only seller.",
+  "Time/token cost of the skill is small: +~6k tokens and +2-5 s per run."
+ ]
+}

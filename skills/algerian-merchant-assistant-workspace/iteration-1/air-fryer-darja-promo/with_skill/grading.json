@@ -1,0 +1,55 @@
+{
+ "expectations": [
+  {
+   "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The price 12 900 DA appears with the old price 15 500 DA in the ad and the script",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The phone number 0555 12 34 56 and Yalidine/58 wilayas delivery appear in the Facebook ad",
+   "passed": true,
+   "evidence": "Checked in output file"
+  }
+ ],
+ "summary": {
+  "passed": 9,
+  "failed": 0,
+  "total": 9,
+  "pass_rate": 1.0
+ }
+}

@@ -53,6 +53,8 @@ Produce a single Markdown document with these sections, in this order. Use the e
 ### الوصف القصير (Description)
 ### زر الدعوة (CTA button)
 
+## 4) رد جاهز للميساج (تأكيد الطلبية)
+
 ## ملاحظات للتاجر
 ```
 
@@ -107,6 +109,10 @@ Written for Meta Ads Manager fields:
 - No fake urgency that isn't true. "كمية محدودة" is fine only if the merchant says so — otherwise phrase it softly ("العرض لمدة محدودة" with a `[تأكد]` marker) or leave it out.
 - Before/after imagery for cosmetics/weight is risky — mention this in the notes if relevant.
 
+### Section 4 — Ready-made Messenger reply
+
+Most orders arrive as "شحال؟" or "حاب" in Messenger or comments, and slow or vague replies lose the sale. Give one short Darja reply the merchant can save as a quick reply: greeting → price + offer in one line → delivery + COD → ask for exactly what the delivery company needs (الاسم واللقب، الولاية، البلدية، رقم الهاتف, plus taille/couleur if relevant) → thanks. Confirming these details by phone before shipping also cuts refused parcels, so you can mention that in the notes.
+
 ### Notes for the merchant (ملاحظات للتاجر)
 
 3–5 short practical bullets in Darja: which placeholders to fill, a filming tip, best posting time if relevant, any policy risk you softened, and which of the hooks you'd test first. Keep it short — this is a helper note, not a lesson.
@@ -123,6 +129,8 @@ Aim for central/general Algerian Darja that's understood everywhere: "راهو،
 
 **Gender**: if the product is clearly for women, address the customer in the feminine (ختي، حابة، جربي). Otherwise use masculine/general forms or address both ("خويا، ختي").
 
+**Ordering channel**: use only the channels the merchant gave (Messenger, comment, phone, site). Don't send people to a "lien en bio" or website that doesn't exist.
+
 **Honesty**: only claim what the input supports. If a feature is vague ("qualité top"), keep it general rather than inventing numbers. The merchant's reputation in comments is their main asset — overpromising leads to returns ("retours") and bad comments, which kill COD businesses.
 
 ## Quality check before you answer
@@ -134,3 +142,4 @@ Quickly confirm:
 4. COD + delivery appear in every section (or are clearly marked as placeholders).
 5. The three descriptions sound native in each language, not translated.
 6. No medical/miracle claims, no personal-attribute questions in the FB ad.
+7. The Messenger reply asks for name, wilaya, commune and phone.
