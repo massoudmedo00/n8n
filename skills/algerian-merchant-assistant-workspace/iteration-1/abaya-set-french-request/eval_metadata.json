@@ -1,0 +1,16 @@
+{
+ "eval_name": "abaya-set-french-request",
+ "prompt": "Bonjour, je gère une boutique de mode femme sur TikTok et Facebook (page « Lina Style DZ »). Produit : ensemble abaya + khimar assorti, tissu crêpe fluide qui ne se froisse pas, tailles S à XXL, couleurs noir, beige et vert olive. Prix : 4 800 DA. Livraison 58 wilayas, paiement à la livraison. Il me faut la description du produit en arabe, français et darija, un script TikTok/Reels et le texte de la pub Facebook.",
+ "assertions": [
+  "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+  "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+  "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+  "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+  "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+  "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+  "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+  "The price 4 800 DA appears in all three descriptions and in the Facebook ad",
+  "Sizes S to XXL and the three colors (black, beige, olive green) are mentioned",
+  "The Darja copy addresses the customer in the feminine (e.g. ختي، حابة)"
+ ]
+}

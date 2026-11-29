@@ -1,0 +1,15 @@
+{
+ "eval_name": "air-fryer-darja-promo",
+ "prompt": "سلام، عندي صفحة فيسبوك نبيع فيها أدوات المطبخ. حاب نروّج لـ Friteuse sans huile numérique 6L، 1700W، فيها 8 برامج، panier antiadhésif، minuterie حتى 60 دقيقة، garantie 6 mois. السومة 12 900 دج (بدلاً من 15 500 دج). التوصيل عندنا Yalidine لـ 58 ولاية والدفع عند الاستلام. الطلب في الميساج ولا على 0555 12 34 56. دير لي الوصف والسكريبت تاع تيكتوك والإعلان تاع فيسبوك.",
+ "assertions": [
+  "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+  "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+  "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+  "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+  "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+  "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+  "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+  "The price 12 900 DA appears with the old price 15 500 DA in the ad and the script",
+  "The phone number 0555 12 34 56 and Yalidine/58 wilayas delivery appear in the Facebook ad"
+ ]
+}
