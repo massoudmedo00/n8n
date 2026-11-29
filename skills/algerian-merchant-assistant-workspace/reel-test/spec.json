@@ -1,0 +1,14 @@
+{
+  "output": "reel-airfryer.mp4",
+  "brand": "Cuisine DZ",
+  "accent": "#E63946",
+  "images": ["fryer-1.jpg", "fries.jpg", "fryer-2.jpg"],
+  "scenes": [
+    {"duration": 3, "text": "فريت بلا زيت؟! 😱", "style": "hook", "image": 1},
+    {"duration": 5, "text": "ريحة الزيت؟ الوسخ؟ ❌", "image": 0},
+    {"duration": 6, "text": "8 برامج • minuterie حتى 60 دقيقة", "image": 2},
+    {"duration": 6, "text": "6L • 1700W • تتنقى ساهلة", "sub": "Garantie 6 mois", "image": 0},
+    {"duration": 5, "text": "12 900 دج", "old": "15 500 دج", "style": "price", "image": 2},
+    {"duration": 5, "text": "الدفع عند الاستلام 🚚", "sub": "58 ولاية • 0555 12 34 56", "style": "cta", "image": 0}
+  ]
+}

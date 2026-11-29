@@ -1,0 +1,13 @@
+{
+  "output": "reel-abaya-noimages.mp4",
+  "brand": "Lina Style DZ",
+  "accent": "#6B4E3D",
+  "scenes": [
+    {"duration": 3, "text": "كمّشتها بيدي… وشوفي واش صرا!", "style": "hook"},
+    {"duration": 5, "text": "ما تتكمّشش • ما تحتاجيش تسيري"},
+    {"duration": 6, "text": "عباية + خمار نفس اللون", "sub": "تيسو كريب يطيح مليح"},
+    {"duration": 6, "text": "كحل • بيج • زيتوني", "sub": "من S حتى XXL"},
+    {"duration": 5, "text": "4 800 دج", "sub": "الطقم كامل", "style": "price"},
+    {"duration": 5, "text": "علّقي «حابة» ولا ابعثيلنا ميساج", "sub": "الدفع عند الاستلام • 58 ولاية", "style": "cta"}
+  ]
+}

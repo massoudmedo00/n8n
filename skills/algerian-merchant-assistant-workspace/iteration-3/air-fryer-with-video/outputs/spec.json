@@ -1,0 +1,56 @@
+{
+  "output": "friteuse-sans-huile-6L-reel.mp4",
+  "brand": "Cuisine DZ",
+  "accent": "#E85D04",
+  "images": [
+    "fryer-1.jpg",
+    "fries.jpg",
+    "fryer-2.jpg"
+  ],
+  "scenes": [
+    {
+      "duration": 3,
+      "text": "فريت مقرمشة بلا زيت؟!",
+      "style": "hook",
+      "image": 1
+    },
+    {
+      "duration": 5,
+      "text": "وداعاً للزيت والريحة",
+      "image": 2
+    },
+    {
+      "duration": 5,
+      "text": "8 برامج بوطونة وحدة",
+      "sub": "minuterie حتى 60 دقيقة",
+      "image": 0
+    },
+    {
+      "duration": 4,
+      "text": "6L للعائلة كاملة",
+      "sub": "1700W تطيّب بالخف",
+      "image": 2
+    },
+    {
+      "duration": 3,
+      "text": "ما يلصق والو",
+      "image": 1,
+      "sub": "panier antiadhésif"
+    },
+    {
+      "duration": 5,
+      "text": "12 900 دج",
+      "old": "15 500 دج",
+      "sub": "garantie 6 mois",
+      "style": "price",
+      "image": 0
+    },
+    {
+      "duration": 5,
+      "text": "اطلب في الميساج ولا 0555 12 34 56",
+      "sub": "الدفع عند الاستلام • 58 ولاية",
+      "style": "cta",
+      "image": 2
+    }
+  ]
+}

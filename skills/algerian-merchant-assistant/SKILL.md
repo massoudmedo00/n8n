@@ -1,6 +1,6 @@
 ---
 name: algerian-merchant-assistant
-description: "مساعد التاجر الجزائري — يحوّل منتج واحد (اسم، سعر، مميزات، صورة إن وُجدت) إلى حزمة تسويقية كاملة في مرة وحدة: وصف المنتج بالعربية والفرنسية والدارجة الجزائرية، سكريبت TikTok/Reels بالدارجة (hook في أول 3 ثواني، 30 ثانية، نص على الشاشة، CTA)، ونص إعلان فيسبوك. Use this skill whenever someone wants marketing copy, a product description, a TikTok/Reels script, or a Facebook ad for a product sold in Algeria or to Algerian customers — e.g. mentions of DA/دج prices, wilayas, livraison 58 wilayas, paiement à la livraison, Darja/دارجة, a page/boutique on Facebook or TikTok in Algeria, or the user writing in Algerian Darja about selling something — even if they only ask for one of the three pieces."
+description: "مساعد التاجر الجزائري — يحوّل منتج واحد (اسم، سعر، مميزات، صور إن وُجدت) إلى حزمة تسويقية كاملة في مرة وحدة: وصف المنتج بالعربية والفرنسية والدارجة الجزائرية، سكريبت TikTok/Reels بالدارجة (hook في أول 3 ثواني، 30 ثانية، نص على الشاشة، CTA)، فيديو Reels عمودي جاهز (MP4) من صور المنتج، ونص إعلان فيسبوك. Use this skill whenever someone wants marketing copy, a product description, a TikTok/Reels script, a short Reels/TikTok video, or a Facebook ad for a product sold in Algeria or to Algerian customers — e.g. mentions of DA/دج prices, wilayas, livraison 58 wilayas, paiement à la livraison, Darja/دارجة, a page/boutique on Facebook or TikTok in Algeria, or the user writing in Algerian Darja about selling something — even if they only ask for one of the three pieces."
 ---
 
 # مساعد التاجر الجزائري (Algerian Merchant Assistant)
@@ -54,6 +54,8 @@ Produce a single Markdown document with these sections, in this order. Use the e
 ### زر الدعوة (CTA button)
 
 ## 4) رد جاهز للميساج (تأكيد الطلبية)
+
+## 5) فيديو Reels جاهز (MP4)
 
 ## ملاحظات للتاجر
 ```
@@ -113,6 +115,20 @@ Written for Meta Ads Manager fields:
 
 Most orders arrive as "شحال؟" or "حاب" in Messenger or comments, and slow or vague replies lose the sale. Give one short Darja reply the merchant can save as a quick reply: greeting → price + offer in one line → delivery + COD → ask for exactly what the delivery company needs (الاسم واللقب، الولاية، البلدية، رقم الهاتف, plus taille/couleur if relevant) → thanks. Confirming these details by phone before shipping also cuts refused parcels, so you can mention that in the notes.
 
+### Section 5 — Ready-to-post Reels video (MP4)
+
+When you can run code, turn the TikTok script into an actual vertical video the merchant can upload as-is. Many sellers never film the script because editing is the hard part — a finished MP4 removes that step.
+
+1. Write a `spec.json` next to where the video goes. One scene per script row, same durations (total ≈ 30 s), `text` = that row's on-screen text (short — it's read in under a second). Use the styles: `hook` for 0–3 s, `price` for the offer (`text` = new price, `old` = old price if there is one, struck through), `cta` for the last scene (`text` = how to order, `sub` = الدفع عند الاستلام • 58 ولاية), `normal` for the rest. Add `brand` (page name) when known.
+2. Images: pass the merchant's product photos in `images` and pick the best photo per scene with `image` (index). With no photos the video still works on a colored background — pick an `accent` color that suits the product — but tell the merchant that real photos sell much better.
+3. Audio: if the merchant sends a recorded voice-over (them reading the Darja voice-over column on their phone) or a music file, pass `voiceover` / `music`. Otherwise the video has a silent track, and the notes should tell them to add a trending sound inside TikTok/Instagram (which also helps reach) or record the voice-over.
+4. Run `python scripts/make_reel.py spec.json` (needs ffmpeg and Pillow with raqm; takes ~30–60 s). Paths in the spec are relative to the spec file.
+5. Grab 3–4 frames (`ffmpeg -ss <t> -i reel.mp4 -frames:v 1 frame.png`) and look at them before delivering: text readable, not covering the product, prices correct.
+
+Keep the script's live-action storyboard in Section 2 anyway: a video they film themselves (hands, unboxing, demo) usually beats a photo slideshow, and the MP4 is the version they can post today.
+
+If you can't run code, skip this section and say in the notes that the script can be turned into a video in CapCut using the on-screen text column.
+
 ### Notes for the merchant (ملاحظات للتاجر)
 
 3–5 short practical bullets in Darja: which placeholders to fill, a filming tip, best posting time if relevant, any policy risk you softened, and which of the hooks you'd test first. Keep it short — this is a helper note, not a lesson.
@@ -143,3 +159,4 @@ Quickly confirm:
 5. The three descriptions sound native in each language, not translated.
 6. No medical/miracle claims, no personal-attribute questions in the FB ad.
 7. The Messenger reply asks for name, wilaya, commune and phone.
+8. If you made the MP4: you looked at a few frames and the prices/phone number read correctly.
