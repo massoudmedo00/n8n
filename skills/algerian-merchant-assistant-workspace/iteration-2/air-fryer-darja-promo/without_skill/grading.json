@@ -44,12 +44,17 @@
    "text": "The phone number 0555 12 34 56 and Yalidine/58 wilayas delivery appear in the Facebook ad",
    "passed": true,
    "evidence": "Checked in output file"
+  },
+  {
+   "text": "The output includes a ready-made Messenger reply asking for name, wilaya, commune and phone number",
+   "passed": true,
+   "evidence": "Bonus section asks name, wilaya, commune, phone"
   }
  ],
  "summary": {
-  "passed": 7,
+  "passed": 8,
   "failed": 2,
-  "total": 9,
-  "pass_rate": 0.778
+  "total": 10,
+  "pass_rate": 0.8
  }
 }

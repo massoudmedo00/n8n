@@ -49,12 +49,17 @@
    "text": "Both offers (2200 DA for one, 3900 DA for two) appear in the Facebook ad",
    "passed": true,
    "evidence": "Checked in output file"
+  },
+  {
+   "text": "The output includes a ready-made Messenger reply asking for name, wilaya, commune and phone number",
+   "passed": false,
+   "evidence": "No Messenger reply template in the output"
   }
  ],
  "summary": {
   "passed": 10,
-  "failed": 0,
-  "total": 10,
-  "pass_rate": 1.0
+  "failed": 1,
+  "total": 11,
+  "pass_rate": 0.909
  }
 }

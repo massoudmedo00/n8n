@@ -1,0 +1,65 @@
+{
+ "expectations": [
+  {
+   "text": "The output contains three separate product descriptions: Modern Standard Arabic, French, and Algerian Darja",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script has a hook explicitly timed within 0-3 seconds",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script's time codes add up to between 25 and 35 seconds",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script specifies on-screen text, including the hook and the price",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok/Reels script ends with a CTA telling the viewer how to order and mentioning payment on delivery",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The Facebook ad provides a primary text, a headline of 40 characters or fewer, and a CTA button choice",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The TikTok voice-over is written in Algerian Darja (not MSA, Moroccan, Tunisian or Egyptian dialect)",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The price 4 800 DA appears in all three descriptions and in the Facebook ad",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "Sizes S to XXL and the three colors (black, beige, olive green) are mentioned",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The Darja copy addresses the customer in the feminine (e.g. ختي، حابة)",
+   "passed": true,
+   "evidence": "Checked in output file"
+  },
+  {
+   "text": "The output includes a ready-made Messenger reply asking for name, wilaya, commune and phone number",
+   "passed": true,
+   "evidence": "Checked in output file"
+  }
+ ],
+ "summary": {
+  "passed": 11,
+  "failed": 0,
+  "total": 11,
+  "pass_rate": 1.0
+ }
+}
