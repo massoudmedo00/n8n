@@ -61,7 +61,7 @@ const add = (name, type, typeVersion, position, parameters, extra = {}) => {
 
 // ===================== الجزء 1: استقبال وفرز =====================
 add('Facebook Trigger', 'n8n-nodes-base.facebookTrigger', 1, [0, 0],
-  { appId: 'ضع_هنا_App_ID_من_Meta', object: 'page', fields: '={{ ["messages", "messaging_postbacks"] }}', options: {} });
+  { appId: 'ضع_هنا_App_ID_من_Meta', object: 'page', fields: '={{ ["messages"] }}', options: {} });
 add('1. فرز الرسائل', 'n8n-nodes-base.code', 2, [220, 0], { jsCode: src('n1_split.js') });
 add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [440, 0], {
   source: 'database',

@@ -33,7 +33,7 @@
 ### 2) تطبيق Meta
 1. في [developers.facebook.com](https://developers.facebook.com) أنشئ تطبيقاً (Business)، وأضف **Messenger**.
 2. اربط صفحة العيادة، وأنشئ **Page Access Token** بصلاحية `pages_messaging`.
-3. بعد تفعيل البوت في n8n: في إعدادات Messenger ← Webhooks، اشترك الصفحة في: `messages` و`messaging_postbacks`.
+3. بعد تفعيل البوت في n8n: في إعدادات Messenger ← Webhooks، اشترك الصفحة في: `messages`.
 
 ### 3) استيراد البوت في n8n
 1. **Workflows ← Import from File** ← `workflow.json`.
