@@ -30,7 +30,16 @@
 
    ⚠️ لا تغيّر أسماء الأوراق ولا أسماء الأعمدة.
 
-### 2) استيراد البوت في n8n
+### 2) تطبيق Meta
+1. في [developers.facebook.com](https://developers.facebook.com) أنشئ تطبيقاً (Business)، وأضف **Messenger**.
+2. اربط صفحة العيادة، وأنشئ **Page Access Token** بصلاحية `pages_messaging`.
+3. **ما تحطش رابط Webhook بيدك**: عقدة Facebook Trigger تسجّلو وحدها كي تفعّل البوت. الرابط يكون:
+   `https://عنوانك/webhook/messenger/webhook`
+4. بعد التفعيل: في Messenger ← Settings ← Webhooks، اربط الصفحة وفعّل **`messages`**.
+
+> ⚠️ لازم n8n يعرف عنوانه العام (مثلاً رابط ngrok): المتغير `WEBHOOK_URL=https://عنوانك/` في إعدادات n8n، وإلا يسجّل في فيسبوك عنوان `localhost`.
+
+### 3) استيراد البوت في n8n
 1. **Workflows ← Import from File** ← `workflow.json`.
 2. العقدة **⚙️ الإعدادات**:
    | الحقل | القيمة |
@@ -38,25 +47,12 @@
    | `sheet_id` | معرّف الجدول |
    | `voice_replies` | `true` للرد بالصوت على الرسائل الصوتية، أو `false` لإيقافه |
    | `tts_model` و `tts_voice` | نموذج وصوت Gemini للرد الصوتي |
-3. العقدة **🔑 رمز التحقق**: اكتب كلمة سرية من اختيارك (مثلاً `clinic_verify_2026`). نفس الكلمة تكتبها في Meta.
-4. **فعّل البوت (Publish / Active)**. رابط `/webhook/` يخدم غير كي يكون البوت مفعّل، أما رابط التجربة فهو `/webhook-test/`.
-
-### 3) ربط تطبيق Meta بالبوت
-1. في [developers.facebook.com](https://developers.facebook.com): تطبيقك ← **Messenger** ← **Settings**.
-2. في **Webhooks** اضغط **Add Callback URL**:
-   - **Callback URL**: `https://عنوانك/webhook/messenger` (مثلاً رابط ngrok تاعك + `/webhook/messenger`).
-   - **Verify Token**: نفس الكلمة اللي كتبتها في **🔑 رمز التحقق**.
-   - اضغط **Verify and Save**. فيسبوك يبعث طلب GET، والبوت يجاوبو أوتوماتيكياً.
-3. في نفس الصفحة: اربط صفحة العيادة، وفعّل الاشتراك في **`messages`**.
-4. أنشئ **Page Access Token** بصلاحية `pages_messaging`، لحساب Facebook Graph API.
-5. انسخ **App Secret** من **App settings ← Basic**، لحساب Crypto.
-
-> ⚠️ **ngrok المجاني:** الرابط يتبدل كي تعاود تشغّل ngrok (إلا إذا كان عندك نطاق ثابت). كي يتبدل، عاود حطو في Meta. وn8n لازم يبقى شاعل في جهازك. لعميل حقيقي، استعمل سيرفر (VPS).
+3. العقدة **Facebook Trigger**: ضع **App ID** الخاص بتطبيقك.
 
 ### 4) الحسابات (Credentials)
 | العُقد | نوع الحساب |
 |---|---|
-| حساب توقيع فيسبوك (Crypto) | **Crypto**: ضع **App Secret** في خانة **Hmac Secret**. البوت يرفض أي رسالة ما جاتش من فيسبوك |
+| Facebook Trigger | **Facebook Graph API (App)**: App Access Token و App Secret (للتحقق من توقيع فيسبوك) |
 | ⌨️ جاري الكتابة، 12أ، 12ب، 13د، رد: عطل تقني | **Facebook Graph API**: Page Access Token |
 | كل عُقد Google Sheets (5أ، 5ب، 9أ، 9ب، 9ج، 9د) | **Google Sheets OAuth2** |
 | Google Gemini، 🎤 تفريغ الصوت، 🖼️ قراءة الصورة، 13أ (تحويل الرد إلى صوت) | **Google Gemini (PaLM) API**: نفس المفتاح في الأربعة |

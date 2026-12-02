@@ -6,8 +6,7 @@ const expr = (v) => { const m = /^=\{\{([\s\S]*)\}\}$/.exec(v); return m ? m[1] 
 for (const n of wf.nodes) {
   const p = n.parameters;
   if (n.name === '⚙️ الإعدادات') p.assignments.assignments[0].value = 'S';
-  if (n.name === '🔑 رمز التحقق') p.assignments.assignments[0].value = 'MY_VERIFY_TOKEN';
-  if (n.type === 'n8n-nodes-base.crypto') n.credentials = { crypto: { id: 'fakeCrypto01', name: 'Facebook App Secret' } };
+  if (n.type === 'n8n-nodes-base.facebookTrigger') { n.type = 'n8n-nodes-base.code'; n.typeVersion = 2; n.parameters = { jsCode: 'return $input.first().json.body.entry.map((e) => ({ json: e }));' }; }
   else if (n.type === 'n8n-nodes-base.googleSheets') {
     const tab = p.sheetName.value;
     const flags = {};
@@ -33,10 +32,9 @@ for (const n of wf.nodes) {
     for (const k of ['audioUrls', 'imageUrls']) if (p[k]) p[k] = p[k];
   } else if (n.type === '@n8n/n8n-nodes-langchain.lmChatGoogleGemini') n.credentials = CRED;
 }
+wf.nodes.push({ parameters: { httpMethod: 'POST', path: 'msgr', responseMode: 'onReceived', options: {} }, id: 'wh-m', name: 'Webhook', type: 'n8n-nodes-base.webhook', typeVersion: 2, position: [-200, 0], webhookId: 'msgr-hook' });
+wf.connections['Webhook'] = { main: [[{ node: 'Facebook Trigger', type: 'main', index: 0 }]] };
 wf.id = 'clinicMsgrTest1'; wf.name = 'messenger real-n8n test';
 fs.writeFileSync('variant.json', JSON.stringify(wf, null, 1));
-fs.writeFileSync('creds.json', JSON.stringify([
-  { id: 'fakeGemini01', name: 'Fake Gemini', type: 'googlePalmApi', data: { host: 'http://127.0.0.1:5799', apiKey: 'FAKE_KEY_123' } },
-  { id: 'fakeCrypto01', name: 'Facebook App Secret', type: 'crypto', data: { hmacSecret: 'REAL_TEST_APP_SECRET' } },
-]));
+fs.writeFileSync('creds.json', JSON.stringify([{ id: 'fakeGemini01', name: 'Fake Gemini', type: 'googlePalmApi', data: { host: 'http://127.0.0.1:5799', apiKey: 'FAKE_KEY_123' } }]));
 console.log('ok');

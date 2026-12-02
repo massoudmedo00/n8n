@@ -69,7 +69,7 @@ function setup(sheetOpts = {}, beh = {}) {
     const pcm = Buffer.alloc(4800, 1);
     return { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm.toString('base64') } }] } }] };
   };
-  const engine = new Engine(WF, { sheets, agent, gemini, graph, tts, memory, appSecret: 'TEST_APP_SECRET' });
+  const engine = new Engine(WF, { sheets, agent, gemini, graph, tts, memory });
   const msgs = (psid) => sent.filter((s) => JSON.parse(s.params.recipient).id === psid && s.params.message);
   const texts = (psid) => msgs(psid).map((s) => JSON.parse(s.params.message)).filter((m) => m.text).map((m) => m.text);
   return { sheets, sent, engine, systems, inputs, memory, msgs, texts };
@@ -83,20 +83,6 @@ const bookBeh = (i, pick) => ({ system }) => {
 };
 
 // =====================================================================
-async function webhookSecurity() {
-  console.log('\n🧪 0) الربط مع فيسبوك: التحقق (GET) والتوقيع (POST)');
-  const TOKEN = 'ضع_هنا_رمز_تحقق_من_اختيارك';
-  const env = setup();
-  const good = await env.engine.verifyGet({ 'hub.mode': 'subscribe', 'hub.verify_token': TOKEN, 'hub.challenge': '1158201444' });
-  ok(good && good.code === 200 && good.body === '1158201444', 'فيسبوك يرسل رمز التحقق الصحيح ← البوت يرجّع hub.challenge');
-  const bad = await env.engine.verifyGet({ 'hub.mode': 'subscribe', 'hub.verify_token': 'خطأ', 'hub.challenge': '1' });
-  ok(bad && bad.code === 403, 'رمز تحقق خاطئ ← 403');
-  await env.engine.runAndWait(entries(ev.text(psidOf(1), 'سلام', 'sig1')), { badSignature: true });
-  ok(env.sent.length === 0 && env.sheets.calls.read === 0, 'رسالة بتوقيع مزيف ← تُرفض ولا يُنفذ أي شيء');
-  await env.engine.runAndWait(entries(ev.text(psidOf(1), 'سلام', 'sig2')));
-  ok(env.texts(psidOf(1)).length === 1, 'رسالة بتوقيع صحيح ← يرد البوت');
-}
-
 async function race() {
   console.log('\n🧪 1) 15 مريضاً يؤكدون الحجز في نفس اللحظة (10 على نفس الساعة) + 3 رسائل في طلب واحد من فيسبوك');
   const beh = {};
@@ -243,7 +229,7 @@ async function quota() {
 }
 
 (async () => {
-  await webhookSecurity(); await race(); await mixed(); await faults(); await quota();
+  await race(); await mixed(); await faults(); await quota();
   console.log(failures ? `\n❌ فشل ${failures} اختبار` : '\n✅ نجحت كل الاختبارات');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

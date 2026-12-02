@@ -1,10 +1,5 @@
-H=http://127.0.0.1:5678/webhook/messenger
-SECRET=REAL_TEST_APP_SECRET
-msg() {
-  local B="{\"object\":\"page\",\"entry\":[{\"id\":\"PAGE1\",\"time\":1,\"messaging\":[$1]}]}"
-  local SIG=$(printf '%s' "$B" | openssl dgst -sha256 -hmac "$SECRET" -hex | sed 's/^.* //')
-  curl -s -o /dev/null -X POST $H -H 'content-type: application/json' -H "x-hub-signature-256: sha256=$SIG" --data-binary "$B"
-}
+H=http://127.0.0.1:5678/webhook/msgr
+msg() { curl -s -o /dev/null -X POST $H -H 'content-type: application/json' -d "{\"object\":\"page\",\"entry\":[{\"id\":\"PAGE1\",\"time\":1,\"messaging\":[$1]}]}"; }
 txt() { echo "{\"sender\":{\"id\":\"$1\"},\"recipient\":{\"id\":\"PAGE1\"},\"timestamp\":1,\"message\":{\"mid\":\"$3\",\"text\":\"$2\"}}"; }
 att() { echo "{\"sender\":{\"id\":\"$1\"},\"recipient\":{\"id\":\"PAGE1\"},\"timestamp\":1,\"message\":{\"mid\":\"$4\",\"attachments\":[{\"type\":\"$2\",\"payload\":{\"url\":\"$3\"}}]}}"; }
 for i in 01 02 03 04 05 06 07 08 09 10; do msg "$(txt b$i 'احجز لي' bk$i)" & done
