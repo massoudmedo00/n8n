@@ -60,8 +60,47 @@ const add = (name, type, typeVersion, position, parameters, extra = {}) => {
 };
 
 // ===================== الجزء 1: استقبال وفرز =====================
-add('Facebook Trigger', 'n8n-nodes-base.facebookTrigger', 1, [0, 0],
-  { appId: 'ضع_هنا_App_ID_من_Meta', object: 'page', fields: '={{ ["messages"] }}', options: {} });
+// ---- الربط مع فيسبوك عبر Webhook (نفس المسار: GET للتحقق، POST للرسائل) ----
+const WEBHOOK_PATH = 'messenger';
+add('Webhook: تحقق فيسبوك (GET)', 'n8n-nodes-base.webhook', 2, [-660, -220],
+  { httpMethod: 'GET', path: WEBHOOK_PATH, responseMode: 'responseNode', options: {} },
+  { webhookId: '8f1c2a4e-3b6d-4e7f-9a0b-1c2d3e4f5a61' });
+add('🔑 رمز التحقق', 'n8n-nodes-base.set', 3.4, [-440, -220], {
+  mode: 'manual',
+  assignments: { assignments: [{ id: id(), name: 'verify_token', value: 'ضع_هنا_رمز_تحقق_من_اختيارك', type: 'string' }] },
+  includeOtherFields: true, options: {},
+});
+add('الرمز صحيح؟', 'n8n-nodes-base.if', 2.2, [-220, -220], {
+  conditions: {
+    options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [
+      { id: id(), leftValue: "={{ $json.query['hub.mode'] }}", rightValue: 'subscribe', operator: { type: 'string', operation: 'equals' } },
+      { id: id(), leftValue: "={{ $json.query['hub.verify_token'] }}", rightValue: '={{ $json.verify_token }}', operator: { type: 'string', operation: 'equals' } },
+    ],
+    combinator: 'and',
+  },
+  options: {},
+});
+add('رد: hub.challenge', 'n8n-nodes-base.respondToWebhook', 1.1, [0, -300],
+  { respondWith: 'text', responseBody: "={{ $json.query['hub.challenge'] }}", options: { responseCode: 200 } });
+add('رد: رمز خاطئ (403)', 'n8n-nodes-base.respondToWebhook', 1.1, [0, -140],
+  { respondWith: 'text', responseBody: 'Forbidden', options: { responseCode: 403 } });
+
+add('Webhook: رسائل مسنجر (POST)', 'n8n-nodes-base.webhook', 2, [-660, 0],
+  { httpMethod: 'POST', path: WEBHOOK_PATH, responseMode: 'onReceived', options: { rawBody: true } },
+  { webhookId: '8f1c2a4e-3b6d-4e7f-9a0b-1c2d3e4f5a62' });
+// التوقيع: HMAC-SHA256 للجسم الخام بالـ App Secret (محفوظ في Credential من نوع Crypto)
+add('حساب توقيع فيسبوك', 'n8n-nodes-base.crypto', 2, [-440, 0], {
+  action: 'hmac', binaryData: true, binaryPropertyName: 'data', type: 'SHA256', dataPropertyName: 'signature', encoding: 'hex',
+});
+add('التوقيع صحيح؟', 'n8n-nodes-base.if', 2.2, [-220, 0], {
+  conditions: {
+    options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: "={{ $json.headers['x-hub-signature-256'] }}", rightValue: "={{ 'sha256=' + $json.signature }}", operator: { type: 'string', operation: 'equals' } }],
+    combinator: 'and',
+  },
+  options: {},
+});
 add('1. فرز الرسائل', 'n8n-nodes-base.code', 2, [220, 0], { jsCode: src('n1_split.js') });
 add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [440, 0], {
   source: 'database',
@@ -175,7 +214,12 @@ add('13د. إرسال الصوت', 'n8n-nodes-base.facebookGraphApi', 1, [5960, 
 
 const m = (...targets) => targets.map((t) => (t ? (Array.isArray(t) ? t.map((x) => ({ node: x, type: 'main', index: 0 })) : [{ node: t, type: 'main', index: 0 }]) : []));
 const connections = {
-  'Facebook Trigger': { main: m('1. فرز الرسائل') },
+  'Webhook: تحقق فيسبوك (GET)': { main: m('🔑 رمز التحقق') },
+  '🔑 رمز التحقق': { main: m('الرمز صحيح؟') },
+  'الرمز صحيح؟': { main: m('رد: hub.challenge', 'رد: رمز خاطئ (403)') },
+  'Webhook: رسائل مسنجر (POST)': { main: m('حساب توقيع فيسبوك') },
+  'حساب توقيع فيسبوك': { main: m('التوقيع صحيح؟') },
+  'التوقيع صحيح؟': { main: m('1. فرز الرسائل') },
   '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('⚙️ الإعدادات') },
   '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },

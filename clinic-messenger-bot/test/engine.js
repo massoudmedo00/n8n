@@ -54,10 +54,25 @@ class Engine {
     }
   }
   // يشغّل الحدث ثم ينتظر انتهاء كل التنفيذات الفرعية
-  async runAndWait(triggerItems) {
-    const trig = this.wf.nodes.find((n) => n.type === 'n8n-nodes-base.facebookTrigger');
-    await this.startExecution(trig.name, triggerItems);
+  // يحاكي طلب POST من فيسبوك: جسم خام + توقيع x-hub-signature-256
+  async runAndWait(entryItems, { badSignature = false } = {}) {
+    const trig = this.wf.nodes.find((n) => n.type === 'n8n-nodes-base.webhook' && n.parameters.httpMethod === 'POST');
+    if (!trig.parameters.options?.rawBody) throw new Error('POST webhook must keep raw body');
+    if (trig.parameters.responseMode !== 'onReceived') throw new Error('Facebook needs an immediate 200');
+    const body = { object: 'page', entry: entryItems.map((i) => i.json) };
+    const raw = Buffer.from(JSON.stringify(body));
+    const sig = require('crypto').createHmac('sha256', badSignature ? 'wrong-secret' : this.s.appSecret).update(raw).digest('hex');
+    const item = { json: { headers: { 'x-hub-signature-256': 'sha256=' + sig }, params: {}, query: {}, body }, binary: { data: { data: raw.toString('base64'), mimeType: 'application/json' } } };
+    await this.startExecution(trig.name, [item]);
     while (this.pending.size) await Promise.allSettled([...this.pending]);
+  }
+  // يحاكي طلب GET للتحقق من فيسبوك ويرجّع الرد
+  async verifyGet(query) {
+    const trig = this.wf.nodes.find((n) => n.type === 'n8n-nodes-base.webhook' && n.parameters.httpMethod === 'GET');
+    if (trig.parameters.path !== this.wf.nodes.find((n) => n.type === 'n8n-nodes-base.webhook' && n.parameters.httpMethod === 'POST').parameters.path) throw new Error('GET and POST paths differ');
+    this.lastResponse = null;
+    await this.startExecution(trig.name, [{ json: { headers: {}, params: {}, query, body: {} } }]);
+    return this.lastResponse;
   }
   async startExecution(startName, items) {
     const runData = { [startName]: items };
@@ -98,6 +113,18 @@ class Engine {
     const one = (json, binary) => ({ json, ...(binary ? { binary } : {}) });
     switch (node.type) {
       case 'n8n-nodes-base.executeWorkflowTrigger': return { out: items, outIndex: 0 };
+      case 'n8n-nodes-base.crypto': {
+        if (p.action !== 'hmac' || p.type !== 'SHA256' || !p.binaryData || p.encoding !== 'hex') throw new Error('crypto config');
+        const out = items.map((it) => {
+          const buf = Buffer.from(it.binary[p.binaryPropertyName].data, 'base64');
+          return { json: { ...it.json, [p.dataPropertyName]: require('crypto').createHmac('sha256', this.s.appSecret).update(buf).digest('hex') }, binary: it.binary };
+        });
+        return { out, outIndex: 0 };
+      }
+      case 'n8n-nodes-base.respondToWebhook': {
+        this.lastResponse = { code: p.options?.responseCode ?? 200, body: evalExpr(p.responseBody, this.ctxFor(items[0], runData)) };
+        return { out: items, outIndex: 0 };
+      }
       case 'n8n-nodes-base.set': {
         const out = await this.perItem(items, runData, (ctx) => {
           const json = p.includeOtherFields ? { ...ctx.$json } : {};

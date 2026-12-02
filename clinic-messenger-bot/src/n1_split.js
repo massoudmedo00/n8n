@@ -1,8 +1,14 @@
 // 1. فرز الرسائل: فيسبوك قد يرسل عدة رسائل في طلب واحد، نفصلها ونتجاهل ما ليس رسالة من مريض
 const out = [];
 const seen = new Set();
+// يقبل جسم الطلب من عقدة Webhook (body.entry) أو عناصر entry مباشرة
+const entries = [];
 for (const item of $input.all()) {
-  const entry = item.json || {};
+  const j = item.json || {};
+  if (j.body && Array.isArray(j.body.entry)) entries.push(...j.body.entry);
+  else if (Array.isArray(j.messaging)) entries.push(j);
+}
+for (const entry of entries) {
   for (const ev of entry.messaging || []) {
     const psid = String(ev.sender?.id || '');
     if (!psid || psid === String(entry.id)) continue; // رسائل الصفحة نفسها
