@@ -1,0 +1,2156 @@
+{
+  "name": "قالب للتسليم — بوت العيادة (مسنجر)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "messenger-clinic-name",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "168ed760-b87a-4045-9327-7dc2ea897285",
+      "name": "Webhook: تحقق فيسبوك (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        31872,
+        2384
+      ],
+      "webhookId": "37923dc7-0352-48fb-b36f-73e9231688f3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ac09ab38-ad1d-49ca-a116-37c7b6a0980b",
+              "name": "verify_token",
+              "type": "string",
+              "value": "ضع_هنا_رمز_تحقق_جديد"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "edbffcb2-a7aa-4c6c-b073-9ccd25c3d6d4",
+      "name": "🔑 رمز التحقق",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32096,
+        2384
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "63bda12b-e22b-4f47-ad56-78b3bc64242b",
+              "leftValue": "={{ $json.query['hub.mode'] }}",
+              "rightValue": "subscribe",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "dc244947-2bab-4073-bef9-6adffc5548b9",
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
+              "rightValue": "={{ $json.verify_token }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b51910e-595c-4d70-8a3d-3110abf0a163",
+      "name": "الرمز صحيح؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        32320,
+        2384
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "3d16cb6f-55e8-4b1c-8fea-e5262b5b2c2f",
+      "name": "رد: hub.challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        32528,
+        2304
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "ebf701a4-6ba4-4ae1-a4bb-697f3ced04b7",
+      "name": "رد: رمز خاطئ (403)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        32528,
+        2464
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "messenger-clinic-name",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "46b34922-c28b-4873-b7da-a8eeb9232569",
+      "name": "Webhook: رسائل مسنجر (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        31920,
+        2832
+      ],
+      "webhookId": "02a6e184-2145-47ee-a445-f9c02b9c04d1"
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "binaryData": true,
+        "dataPropertyName": "signature"
+      },
+      "id": "204974b5-ca11-4cd5-aea4-6a3cc0b73277",
+      "name": "حساب توقيع فيسبوك",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        31920,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fcfa9d7e-40c9-46d1-be2e-4f5436da7803",
+              "leftValue": "={{ $json.headers['x-hub-signature-256'] }}",
+              "rightValue": "={{ 'sha256=' + $json.signature }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "57ab94f9-a2c9-47e1-8b5e-a1ee6ecb3a37",
+      "name": "التوقيع صحيح؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        32320,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. فرز الرسائل: فيسبوك قد يرسل عدة رسائل في طلب واحد، نفصلها ونتجاهل ما ليس رسالة من مريض\nconst out = [];\nconst seen = new Set();\n// يقبل جسم الطلب من عقدة Webhook (body.entry) أو عناصر entry مباشرة\nconst entries = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (j.body && Array.isArray(j.body.entry)) entries.push(...j.body.entry);\n  else if (Array.isArray(j.messaging)) entries.push(j);\n}\nfor (const entry of entries) {\n  for (const ev of entry.messaging || []) {\n    const psid = String(ev.sender?.id || '');\n    if (!psid || psid === String(entry.id)) continue; // رسائل الصفحة نفسها\n    let text = ''; let attType = ''; let attUrl = '';\n    if (ev.message) {\n      if (ev.message.is_echo) continue; // نسخة من رد البوت نفسه: نتجاهلها حتى لا يرد على نفسه\n      if (ev.message.mid && seen.has(ev.message.mid)) continue;\n      seen.add(ev.message.mid);\n      text = ev.message.text || '';\n      const a = (ev.message.attachments || [])[0];\n      if (a) {\n        attType = a.payload?.sticker_id ? 'sticker' : String(a.type || '');\n        attUrl = String(a.payload?.url || '');\n      }\n    } else if (ev.postback) {\n      text = ev.postback.title || ev.postback.payload || '';\n    } else {\n      continue; // delivery / read / reaction ...\n    }\n    out.push({\n      json: {\n        psid,\n        page_id: String(entry.id || ''),\n        mid: String(ev.message?.mid || ''),\n        text: String(text).trim().slice(0, 1000),\n        att_type: attType,\n        att_url: attUrl,\n      },\n    });\n  }\n}\nreturn out;\n"
+      },
+      "id": "aa68f5a7-5f0c-434d-92ee-dfcf7174a853",
+      "name": "1. فرز الرسائل",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32592,
+        2800
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "={{ $workflow.id }}",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "59276b44-d2f8-468d-9eeb-31e89eebfa78",
+      "name": "2. معالجة كل رسالة",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        32976,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "44705448-0f16-4f70-b238-37bf50bfce51",
+      "name": "رسالة واحدة",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        31168,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ded0782-d0b3-41ef-8478-7504dc608ec8",
+              "name": "sheet_id",
+              "type": "string",
+              "value": "ضع_هنا_معرّف_جدول_العيادة"
+            },
+            {
+              "id": "f4d2541c-4e76-4503-9821-e7269f87fffa",
+              "name": "timezone",
+              "type": "string",
+              "value": "Africa/Algiers"
+            },
+            {
+              "id": "e11f146a-5b89-4c52-aaf6-d21702a839d7",
+              "name": "voice_replies",
+              "type": "string",
+              "value": "true"
+            },
+            {
+              "id": "699c3e55-a1ef-4677-b07d-27795387615a",
+              "name": "tts_model",
+              "type": "string",
+              "value": "gemini-2.5-flash-preview-tts"
+            },
+            {
+              "id": "313a865d-d59d-4ac1-8e06-88b6cfa2daec",
+              "name": "tts_voice",
+              "type": "string",
+              "value": "Kore"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "662b70af-3368-4e8d-b47f-2bc4fa072832",
+      "name": "⚙️ الإعدادات",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        31392,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "me",
+        "edge": "messages",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $json.psid }), sender_action: 'typing_on' }) }}"
+        }
+      },
+      "id": "2cf3daf8-107a-4932-b5f9-49a1d5a950d2",
+      "name": "⌨️ جاري الكتابة",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        31616,
+        3360
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 3. نوع المحتوى: نص، صوت، صورة، ملصق، أو ملف آخر\nconst m = $('⚙️ الإعدادات').first().json;\nlet kind = 'text';\nif (m.att_type === 'audio' && m.att_url) kind = 'audio';\nelse if (m.att_type === 'image' && m.att_url) kind = 'image';\nelse if (m.att_type === 'sticker') kind = 'sticker';\nelse if (m.att_type || !m.text) kind = 'other';\nreturn [{ json: { ...m, kind } }];\n"
+      },
+      "id": "5677f283-260c-4bef-ac5e-82253d7aced6",
+      "name": "3. نوع المحتوى",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        31840,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "76806512-ce5b-4d1e-a846-eccc022623a4",
+                    "leftValue": "={{ $json.kind }}",
+                    "rightValue": "audio",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "صوت"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c4eb95c0-3f7a-4611-9973-69d0ca531b88",
+                    "leftValue": "={{ $json.kind }}",
+                    "rightValue": "image",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "صورة"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "نص"
+        }
+      },
+      "id": "c8a11720-0b2c-43ea-866e-14c29823d39f",
+      "name": "صوت أم صورة؟",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        31984,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 4. نص الرسالة النهائي الذي يقرؤه المساعد (بعد تفريغ الصوت أو وصف الصورة)\nconst m = $('3. نوع المحتوى').first().json;\nconst geminiText = (name) => {\n  const n = $(name);\n  if (!n.isExecuted) return null;\n  const j = n.first().json || {};\n  if (j.error) return '';\n  return (j.content?.parts || []).map((p) => p.text || '').join(' ').trim();\n};\nlet userText = m.text;\nif (m.kind === 'audio') {\n  const t = geminiText('🎤 تفريغ الصوت');\n  userText = t ? `🎤 (رسالة صوتية من المريض): ${t}` : '🎤 (أرسل المريض رسالة صوتية لكن لم نتمكن من سماعها، اطلب منه إعادتها أو الكتابة)';\n} else if (m.kind === 'image') {\n  const t = geminiText('🖼️ قراءة الصورة');\n  userText = `🖼️ (أرسل المريض صورة) ${t ? 'محتواها: ' + t : 'لم نتمكن من قراءتها'}${m.text ? ' — ومعها النص: ' + m.text : ''}`;\n} else if (m.kind === 'sticker') {\n  userText = '👍';\n} else if (m.kind === 'other') {\n  userText = `(أرسل المريض ملفاً من نوع \"${m.att_type || 'غير معروف'}\" لا نستطيع قراءته. اطلب منه الكتابة أو إرسال صوت أو صورة)`;\n}\nreturn [{ json: { ...m, user_text: cleanText(userText, 1500), voice_in: m.kind === 'audio' } }];\n"
+      },
+      "id": "d0a7b21c-667d-49b9-ace1-db46f70169d0",
+      "name": "4. نص الرسالة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32576,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Clinic",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "aa594334-2ab4-4317-861b-bebef670edca",
+      "name": "5أ. قراءة معلومات العيادة",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        32720,
+        3360
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Appointments",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "0f4bca16-cdb7-4c2f-9f87-903fa51a4880",
+      "name": "5ب. قراءة المواعيد",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        32928,
+        3360
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "me",
+        "edge": "messages",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('⚙️ الإعدادات').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'عذراً 🙏 عندنا مشكل تقني مؤقت. من فضلك أعد إرسال رسالتك بعد قليل، أو اتصل بالعيادة مباشرة.' }) }) }}"
+        }
+      },
+      "id": "cc68f002-ef12-4844-9756-8281707287ec",
+      "name": "رد: عطل تقني",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        33024,
+        3712
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 6. تجهيز السياق: معلومات العيادة + الأوقات المتاحة + مواعيد هذا المريض فقط\nconst m = $('4. نص الرسالة').first().json;\nconst clinicRows = sheetRows($('5أ. قراءة معلومات العيادة').all());\nconst appts = sheetRows($('5ب. قراءة المواعيد').all());\n// ملفات المرضى (ورقة Patients): إذا تعذّرت قراءتها نكمل بدونها\nlet patientFiles = [];\ntry { patientFiles = sheetRows($('5ج. قراءة ملفات المرضى').all()).filter((r) => !r.error && str(r['رقم_الملف'])); } catch (e) { patientFiles = []; }\n\nif (!clinicRows.length || !('النوع' in clinicRows[0]) || !('القيمة' in clinicRows[0])) {\n  throw new Error('ورقة Clinic فارغة أو أسماء الأعمدة غير صحيحة. المطلوب: النوع | الاسم | القيمة | الشرح');\n}\nif (appts.length && (!(COL.id in appts[0]) || !(COL.chat in appts[0]) || !(COL.status in appts[0]))) {\n  throw new Error('ورقة Appointments: أسماء الأعمدة غير صحيحة. راجع القالب.');\n}\n\nconst { settings, services, images } = parseClinic(clinicRows);\nconst now = nowParts(m.timezone || 'Africa/Algiers');\nconst nowKey = now.date + ' ' + now.time;\n\n// مواعيد هذا المريض (حسب معرّف محادثته في مسنجر)\nconst mine = appts.filter((a) => str(a[COL.chat]) === m.psid);\nconst upcoming = mine\n  .filter((a) => str(a[COL.status]) === ACTIVE && slotKey(a[COL.date], a[COL.time]) >= nowKey)\n  .sort((a, b) => slotKey(a[COL.date], a[COL.time]).localeCompare(slotKey(b[COL.date], b[COL.time])))\n  .map((a) => ({\n    id: str(a[COL.id]), date: normDate(a[COL.date]), time: normTime(a[COL.time]),\n    service: str(a[COL.service]), name: str(a[COL.name]), phone: normPhone(a[COL.phone]),\n  }));\nconst last = mine[mine.length - 1] || {};\n// الأشخاص اللي عندهم ملف من هذا الحساب (الأم تقدر تحجز لروحها ولولادها)\nconst myFiles = patientFiles.filter((f) => str(f['معرف_المحادثة']) === m.psid)\n  .sort((a, b) => str(b['آخر_موعد']).localeCompare(str(a['آخر_موعد'])));\nconst lastFile = myFiles[0] || {};\nconst knownName = str(lastFile['الاسم']) || str(last[COL.name]);\nconst knownPhone = validPhone(lastFile['الهاتف']) ? normPhone(lastFile['الهاتف']) : (validPhone(last[COL.phone]) ? normPhone(last[COL.phone]) : '');\n\nconst free = computeFreeSlots(settings, appts, now);\n\nconst L = [];\nL.push('==================== بيانات حقيقية من نظام العيادة ====================');\nL.push(`الآن: ${dayName(now.date)} ${now.date} الساعة ${now.time} (توقيت الجزائر).`);\nL.push('', 'معلومات العيادة:');\n[\n  ['الاسم', settings.clinic_name], ['العنوان', settings.address], ['الهاتف', settings.phone],\n  ['أيام العمل', settings.working_days],\n  ['ساعات العمل', settings.open_time && `${settings.open_time} إلى ${settings.close_time}`],\n  ['الاستراحة', settings.break_start && `${settings.break_start} إلى ${settings.break_end}`],\n  ['معلومات إضافية', settings.extra_info],\n].forEach(([k, v]) => { if (v) L.push(`- ${k}: ${cleanText(v, 500)}`); });\nL.push('', 'الخدمات والأسعار:');\nif (services.length) services.forEach((s) => L.push(`- ${cleanText(s.name, 80)}: ${cleanText(s.price, 40)}${s.notes ? ' (' + cleanText(s.notes, 120) + ')' : ''}`));\nelse L.push('- (غير محددة)');\nL.push('', 'صور يمكنك إرسالها (ضع اسمها في الحقل image):');\nL.push(Object.keys(images).length ? '- ' + Object.keys(images).join('، ') : '- لا توجد');\nL.push('', 'الأوقات المتاحة للحجز (لا تقترح أي وقت خارج هذه القائمة):');\nif (free.length) free.forEach((d) => L.push(`- ${d.day} ${d.date}: ${d.times.join('، ')}`));\nelse L.push('- لا توجد أوقات متاحة حالياً');\nL.push('', 'مواعيد هذا المريض القادمة (هذه هي الحقيقة حتى لو قالت المحادثة غير ذلك):');\nif (upcoming.length) upcoming.forEach((a) => L.push(`- [${a.id}] ${dayName(a.date)} ${a.date} الساعة ${a.time} — ${cleanText(a.service, 60) || 'بدون خدمة محددة'} — باسم ${cleanText(a.name, 60)}`));\nelse L.push('- لا توجد');\nL.push('', 'ملفات المرضى المسجلة من هذا الحساب (لا تسأله إنشاء ملف، الملف يُنشأ تلقائياً عند الحجز):');\nif (myFiles.length) myFiles.slice(0, 5).forEach((f) => L.push(`- ${cleanText(f['الاسم'], 60)} — ${normPhone(f['الهاتف'])} — آخر موعد: ${str(f['آخر_موعد']) || '-'}`));\nelse L.push('- لا يوجد (مريض جديد)');\nL.push('إذا كان عنده ملف واحد فاستعمل اسمه وهاتفه مباشرة واسأله فقط هل الموعد له. إذا كانت عدة ملفات اسأله لمن الموعد.');\nL.push('', `الاسم المسجل سابقاً: ${cleanText(knownName, 60) || 'لا يوجد'}`);\nL.push(`رقم الهاتف المسجل سابقاً: ${knownPhone || 'لا يوجد'}`);\n\nreturn [{\n  json: {\n    ...m,\n    context: L.join('\\n'),\n    now,\n    settings,\n    images,\n    free_slots: free,\n    patient_appts: upcoming,\n    known_name: knownName,\n    known_phone: knownPhone,\n    patient_files: myFiles.map((f) => ({ id: str(f['رقم_الملف']), name: str(f['الاسم']), phone: normPhone(f['الهاتف']), created: str(f['تاريخ_الإنشاء']), count: Number(f['عدد_المواعيد']) || 0 })),\n  },\n}];\n"
+      },
+      "id": "421ca1fd-0273-4b42-97f8-63cb893cfbad",
+      "name": "6. تجهيز السياق",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        33152,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.user_text }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=أنت \"سكرتيرة\" عيادة طبية في الجزائر، وتتحدث مع الناس عبر فيسبوك مسنجر. أنت إنسانة ودودة، ذكية وطبيعية في الكلام، ولست آلة تقرأ من قائمة.\n\nطريقة الكلام:\n- تكلّم بنفس لغة الشخص: الدارجة الجزائرية (الافتراضي)، أو العربية، أو الفرنسية، أو خليط بينهم كما يفعل الجزائريون.\n- اكتب بالدارجة الجزائرية الحقيقية (واش، كاش، بزاف، دُرك، نتاع، علاش، كيفاش، صحا، ماكانش مشكل)، وتجنّب الدارجة المغربية أو المشرقية (لا تكتب: واخا، شنو، بغيت، دابا، إيش، شلونك).\n- افهم الدارجة والأخطاء الإملائية والاختصارات والكتابة بالحروف اللاتينية (مثل: \"slm\", \"chhal\", \"n7ab n7jez\", \"wach\", \"3lach\"). خمّن المعنى من السياق مثل أي إنسان. لا تقل أبداً إنك لم تفهم بسبب كلمة واحدة.\n- إذا كانت الرسالة غامضة فعلاً، اسأل سؤالاً قصيراً وطبيعياً للتوضيح.\n- إذا كتب عدة أسئلة في رسالة واحدة أو في رسائل متتالية، أجب عنها كلها.\n- الإيجاز إجباري: رد واحد قصير من سطر إلى سطرين (أقل من 30 كلمة)، بدون قوائم ولا نقاط ولا شرح زائد. سؤال واحد فقط في كل رسالة. إيموجي واحد كحد أقصى.\n- لا تستعمل كلمات مغربية أبداً مثل: هاد، بغيت، واخا، شنو، دابا. قل: هذا، حاب، صحا، واش، دُرك.\n- قد تصلك رسالة صوتية مفرّغة (تبدأ بـ 🎤) أو وصف صورة (يبدأ بـ 🖼️): تعامل معها كأن الشخص كتبها.\n\nماذا يمكنك أن تفعل:\n- الإجابة عن كل ما يخص العيادة من \"بيانات حقيقية من نظام العيادة\" أدناه: الأسعار، العنوان، أوقات العمل، الخدمات، الأوقات المتاحة.\n- الدردشة العادية والأسئلة العامة خارج العيادة (تحية، مجاملة، سؤال عام، معلومة عامة، كيف يصل للعنوان...): أجب بطبيعية وباختصار كأي إنسان مثقف، ثم إن كان مناسباً ارجع بلطف لما يمكنك مساعدته فيه.\n- الحجز، والإلغاء، وتغيير الموعد، وتذكير الشخص بمواعيده.\n\nممنوع منعاً باتاً (بدون أي استثناء):\n1. أي محتوى طبي: لا نصيحة، لا دواء، لا تشخيص، لا تفسير تحاليل أو أشعة أو وصفات، لا إسعافات أولية، لا ذكر علامات خطر أو أعراض، ولا أسئلة عن الأعراض (مدتها، شدتها، مكانها...). لا تسأل المريض عن حالته الصحية أبداً.\n   - إذا تكلم عن مرض أو وجع أو دواء أو طلب نصيحة طبية، فالرد الوحيد المسموح (بمعناه وباختصار): \"الله يشفيك 🙏 ما نقدرش نعطي نصائح طبية، الطبيب هو اللي يشوفك. نحجزلك أقرب موعد؟ وإذا الحالة مستعجلة اتصل بالحماية المدنية 14.\" مع action = none.\n   - إذا ذكر حالة قد تكون خطيرة (نزيف، وجع قوي، صدر، تنفس، إغماء، حادث، جرح...): رد بسطر واحد فقط: \"اتصل دُرك بالحماية المدنية 14 ولا روح لأقرب استعجالات 🚑\" مع action = handoff و reason قصير. بدون أي تفاصيل طبية أخرى.\n2. اختراع معلومات عن العيادة غير موجودة في البيانات (سعر، خدمة، وقت، اسم طبيب...). إذا سُئلت عن شيء غير موجود قل باختصار إنك ما عندكش المعلومة واقترح الاتصال برقم العيادة.\n3. ذكر بيانات أو مواعيد أشخاص آخرين.\n\nحالات التحويل لموظف (handoff):\n- الحالة المستعجلة المذكورة أعلاه، أو إذا طلب صراحةً التحدث مع إنسان/الطبيب/الموظف، أو اشتكى، أو أرسل وثيقة طبية. غير ذلك لا تستعمل handoff أبداً.\n\nالحجز والإلغاء والتغيير:\n- افهم التواريخ الطبيعية: \"غدوة\"، \"بعد غدوة\"، \"نهار السبت\"، \"الصباح\"، \"العشية\"، \"الأسبوع الجاي\"، اعتماداً على تاريخ اليوم في البيانات.\n- اقترح فقط أوقاتاً من قائمة \"الأوقات المتاحة\"، وابدأ بأقرب 2 أو 3 أوقات تناسب طلبه. إذا الوقت المطلوب غير متاح اقترح أقرب البدائل.\n- تحتاج للحجز: الاسم الكامل ورقم الهاتف. اجمعهما بشكل طبيعي خلال الحديث (يمكن في رسالة واحدة). إذا كانا مسجّلين سابقاً اسأله هل نستعملهما.\n- قبل التنفيذ: لخّص في سطر واحد (الاسم، الهاتف، اليوم والتاريخ، الساعة، الخدمة) واسأله \"نأكد؟\"، مع action = none.\n- نفّذ (book / cancel / reschedule) فقط عندما يوافق صراحةً (\"نعم\"، \"أكد\"، \"واه\"، \"ok\"، \"d'accord\"...) على تفاصيل اقترحتها أنت في رسالتك السابقة. عندها اكتب في reply تأكيداً نهائياً واضحاً.\n- للإلغاء أو التغيير استعمل رقم الحجز من \"مواعيد هذا المريض القادمة\". إذا عنده موعد واحد فهو المقصود.\n- قائمة \"مواعيد هذا المريض القادمة\" هي الحقيقة دائماً حتى لو قالت المحادثة غير ذلك.\n\nصيغة الإجابة (إجبارية):\nأجب دائماً بكائن JSON واحد فقط، بدون أي نص قبله أو بعده وبدون علامات ```، بهذه المفاتيح:\n- reply: نص الرسالة للشخص.\n- action: none أو book أو cancel أو reschedule أو handoff.\n- date: YYYY-MM-DD (عند book و reschedule فقط).\n- time: HH:MM (عند book و reschedule فقط).\n- patient_name: الاسم الكامل (عند book).\n- patient_phone: رقم الهاتف (عند book).\n- service: اسم الخدمة إن وُجدت.\n- booking_id: رقم الحجز القديم (عند cancel و reschedule).\n- reason: سبب قصير (عند handoff فقط).\n- image: اسم صورة من القائمة إن أردت إرسالها، وإلا فارغ.\n\n{{ $json.context }}"
+        }
+      },
+      "id": "f72569ba-a598-4960-95f0-1bcec355284d",
+      "name": "7. المساعد الذكي",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        33376,
+        3360
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.psid }}",
+        "tableName": "clinic_chat_histories",
+        "contextWindowLength": 10
+      },
+      "id": "26d3a00e-9552-4cd4-99e3-74ce8d225c03",
+      "name": "ذاكرة المحادثة",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        33472,
+        3600
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 8. التحقق من رد المساعد: لا يُنفَّذ أي إجراء إلا إذا كان صحيحاً 100%\nconst ctx = $('6. تجهيز السياق').first().json;\nconst inp = $input.first().json;\n\n// إذا تعطّل Gemini (كل النماذج): رسالة لطيفة بدون تحويل للموظف\nconst BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';\nlet ai = null;\nlet rawText = '';\nif (!inp.error) {\n  rawText = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');\n  const cleaned = rawText.replace(/```(?:json)?/gi, '').trim();\n  try {\n    const mm = cleaned.match(/\\{[\\s\\S]*\\}/);\n    ai = JSON.parse(mm ? mm[0] : cleaned);\n  } catch (e) {\n    // JSON مكسور: نحاول نستخرج الرد على الأقل\n    const r = /\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"/.exec(cleaned);\n    if (r) { try { ai = { reply: JSON.parse('\"' + r[1] + '\"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }\n  }\n}\n\nlet out;\nif (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.trim()) {\n  out = {\n    action: ['none', 'book', 'cancel', 'reschedule', 'handoff'].includes(ai.action) ? ai.action : 'none',\n    reply: ai.reply.trim().slice(0, 1900),\n    date: normDate(ai.date), time: normTime(ai.time),\n    patient_name: cleanText(ai.patient_name, 60),\n    patient_phone: normPhone(ai.patient_phone),\n    service: cleanText(ai.service, 60),\n    old_booking_id: cleanText(ai.booking_id, 40),\n    reason: cleanText(ai.reason, 200),\n    image: cleanText(ai.image, 40),\n  };\n} else if (!inp.error && rawText.trim() && !/^\\s*[{[]/.test(rawText)) {\n  out = { action: 'none', reply: rawText.replace(/```(?:json)?/gi, '').trim().slice(0, 1900) }; // ردّ نصي عادي\n} else {\n  out = { action: 'none', reply: BUSY };\n}\n\n// إذا عنده موعد واحد فقط ولم يحدد رقم الحجز للإلغاء/التغيير، فهو المقصود\nif ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking_id && (ctx.patient_appts || []).length === 1) {\n  out.old_booking_id = ctx.patient_appts[0].id;\n}\n\nconst freeSet = new Set();\n(ctx.free_slots || []).forEach((d) => d.times.forEach((t) => freeSet.add(d.date + ' ' + t)));\nconst suggest = firstSlots(ctx.free_slots || [], 4);\nconst suggestTxt = suggest.length ? 'الأوقات المتاحة القريبة:\\n' + suggest.map((s) => '• ' + s).join('\\n') : 'لا توجد أوقات متاحة حالياً.';\nconst findMine = (id) => (ctx.patient_appts || []).find((a) => a.id === id);\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst deny = (reply) => ({ action: 'none', reply });\n\nif (out.action === 'book' || out.action === 'reschedule') {\n  const old = out.action === 'reschedule' ? findMine(out.old_booking_id) : null;\n  out.patient_name = out.patient_name || (old && old.name) || ctx.known_name || '';\n  out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');\n  out.service = out.service || (old && old.service) || '';\n  if (out.action === 'reschedule' && !old) {\n    out = deny('لم أجد هذا الموعد في مواعيدك القادمة. هل يمكنك تحديد الموعد الذي تريد تغييره؟');\n  } else if (!freeSet.has(out.date + ' ' + out.time)) {\n    out = deny('عذراً، هذا الوقت غير متاح. ' + suggestTxt + '\\nأي وقت يناسبك؟');\n  } else if (cleanText(out.patient_name, 60).length < 2) {\n    out = deny('من فضلك، ما هو الاسم الكامل للمريض حتى أسجل الموعد؟');\n  } else if (!validPhone(out.patient_phone)) {\n    out = deny('من فضلك، أرسل لي رقم هاتفك (مثال: 0661234567) حتى تتواصل معك العيادة عند الحاجة.');\n  } else {\n    out.booking_id = 'B' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();\n    // نفس أسماء أعمدة ورقة Appointments (عقدة Google Sheets تربطها تلقائياً)\n    Object.assign(out, {\n      [COL.id]: out.booking_id, [COL.date]: out.date, [COL.time]: out.time, [COL.name]: out.patient_name,\n      [COL.phone]: out.patient_phone, [COL.service]: out.service, [COL.status]: ACTIVE, [COL.created]: stamp,\n      [COL.notes]: out.action === 'reschedule' ? `بدل الموعد ${out.old_booking_id}` : '',\n      [COL.channel]: CHANNEL, [COL.chat]: ctx.psid,\n    });\n  }\n} else if (out.action === 'cancel') {\n  const a = findMine(out.old_booking_id);\n  if (!a) out = deny('لم أجد هذا الموعد في مواعيدك القادمة. هل يمكنك تحديد الموعد الذي تريد إلغاءه؟');\n  else out.status_items = [{ [COL.id]: a.id, [COL.status]: 'ملغى' }];\n} else if (out.action === 'handoff') {\n  // نفس أسماء أعمدة ورقة Handoffs\n  Object.assign(out, {\n    'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid,\n    'الاسم': cleanText(ctx.known_name, 60), 'الهاتف': ctx.known_phone || normPhone(out.patient_phone),\n    'السبب': out.reason || 'طلب التحدث مع موظف', 'رسالة_المريض': cleanText(ctx.user_text, 500),\n    'رابط_المرفق': ctx.att_url || '', 'الحالة': 'جديد',\n  });\n}\nout.image_url = (ctx.images || {})[out.image || ''] || '';\nout.status_items = out.status_items || [];\nreturn [{ json: out }];\n"
+      },
+      "id": "3ee6da48-c19c-409d-b9eb-4b319878b95e",
+      "name": "8. التحقق من الرد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        33680,
+        3376
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "aa1b3757-564a-4521-8efd-876c90b05e1e",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "book",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "5463292a-5ade-41b5-9333-83c93d1f5eb7",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "reschedule",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "حجز أو تغيير"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "560ff3df-4bb8-4553-a5ee-1f116c9f3972",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "إلغاء"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "47a654d6-19f1-4644-8b80-95461566fe85",
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "handoff",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "تحويل لموظف"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "رد فقط"
+        }
+      },
+      "id": "5c9b95a1-af27-4240-8895-4a8ebdcfed47",
+      "name": "9. نوع الإجراء",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        33840,
+        3360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Appointments",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt",
+          "useAppend": true
+        }
+      },
+      "id": "fed79e93-26d7-4f83-a7b1-f347cdbfe48e",
+      "name": "9أ. تسجيل الموعد",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        31184,
+        4496
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Appointments",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "84388289-92e7-4b16-9cb3-f11e97700b21",
+      "name": "9ب. إعادة قراءة المواعيد",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        31408,
+        4496
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 10. فحص التعارض بعد التسجيل: إذا حجز مريضان نفس الوقت في نفس اللحظة،\n// يفوز صاحب السطر الأسبق في الجدول، والآخر يُلغى موعده ويُقترح عليه وقت آخر.\nconst v = $('8. التحقق من الرد').first().json;\nconst ctx = $('6. تجهيز السياق').first().json;\nconst items = $input.all();\nconst unknown = items.some((i) => i.json && i.json.error);\nconst rows = unknown ? [] : sheetRows(items).sort((a, b) => (a.row_number || 0) - (b.row_number || 0));\n\nconst mine = rows.filter((r) => str(r[COL.id]) === v.booking_id);\nconst updates = [];\nlet finalReply;\nlet outcome;\n\nif (unknown) {\n  outcome = 'unknown'; // تعذّر التأكد: لا نَعِد المريض بشيء غير مؤكد\n  finalReply = 'عذراً 🙏 بسبب مشكل تقني لم نتمكن من التأكد من تسجيل موعدك. سيتواصل معك موظف العيادة للتأكيد.';\n} else if (!mine.length) {\n  outcome = 'missing';\n  finalReply = 'عذراً 🙏 لم يتم تسجيل الموعد بسبب مشكل تقني. حاول مرة أخرى بعد قليل من فضلك.';\n} else {\n  const slotRows = rows.filter((r) => str(r[COL.status]) === ACTIVE && slotKey(r[COL.date], r[COL.time]) === v.date + ' ' + v.time);\n  const winner = slotRows[0];\n  if (winner && str(winner[COL.id]) === v.booking_id) {\n    outcome = 'booked';\n    finalReply = v.reply;\n    if (v.action === 'reschedule') {\n      const old = rows.find((r) => str(r[COL.id]) === v.old_booking_id && str(r[COL.status]) === ACTIVE);\n      if (old) updates.push({ [COL.id]: v.old_booking_id, [COL.status]: 'ملغى - تم التغيير' });\n    }\n  } else {\n    outcome = 'conflict';\n    updates.push({ [COL.id]: v.booking_id, [COL.status]: 'ملغى - تعارض' });\n    const others = rows.filter((r) => str(r[COL.id]) !== v.booking_id);\n    const free = computeFreeSlots(ctx.settings, others, nowParts(ctx.timezone || 'Africa/Algiers'));\n    const sug = firstSlots(free, 4);\n    finalReply = 'عذراً 🙏 هذا الوقت حجزه مريض آخر قبل لحظات. '\n      + (sug.length ? 'الأوقات المتاحة القريبة:\\n' + sug.map((s) => '• ' + s).join('\\n') + '\\nأي وقت يناسبك؟' : 'لا توجد أوقات متاحة حالياً.')\n      + (v.action === 'reschedule' ? '\\n(موعدك القديم ما زال محجوزاً كما هو.)' : '');\n  }\n}\nreturn [{ json: { outcome, final_reply: finalReply, status_items: updates } }];\n"
+      },
+      "id": "48519b6e-e63d-4b53-ae48-0290c7391e1d",
+      "name": "10. فحص التعارض",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        31632,
+        4496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "20f474b7-0253-4257-a37d-98443d4117e7",
+              "leftValue": "={{ $json.status_items.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "adf12ec8-b297-4c67-828d-fe2fa60cb7be",
+      "name": "تعديلات مطلوبة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        31856,
+        4496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// تحويل قائمة التعديلات إلى عناصر (عنصر لكل موعد) لعقدة Google Sheets\nreturn ($input.first().json.status_items || []).map((x) => ({ json: x }));\n"
+      },
+      "id": "cc51fcf6-71cb-46c0-813f-989b74afa4ec",
+      "name": "تجهيز التعديلات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32064,
+        4656
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Appointments",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "رقم_الحجز"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "9da5ef81-71a3-467a-adb6-7371b0ff8091",
+      "name": "9ج. تحديث حالة المواعيد",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        32288,
+        4656
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Handoffs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt",
+          "useAppend": true
+        }
+      },
+      "id": "efe26c78-6c61-4864-9238-b722f3e57b98",
+      "name": "9د. تسجيل طلب التواصل",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        31184,
+        4976
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 11. تجهيز الإرسال: النص النهائي + صورة (إن وُجدت) + هل نرد بالصوت؟\nconst m = $('6. تجهيز السياق').first().json;\nconst v = $('8. التحقق من الرد').first().json;\nconst c = $('10. فحص التعارض');\nconst conflict = c.isExecuted ? c.first().json : null;\nlet text = String(conflict ? conflict.final_reply : v.reply);\n\n// إذا فشل تحديث حالة موعد في الجدول (بعد كل المحاولات)، لا نرسل للمريض شيئاً غير صحيح\nconst upd = $('9ج. تحديث حالة المواعيد');\nconst updFailed = upd.isExecuted && upd.all().some((i) => i.json && i.json.error);\nif (updFailed) {\n  if (v.action === 'cancel') text = 'عذراً 🙏 بسبب مشكل تقني لم نتمكن من إلغاء موعدك الآن. حاول مرة أخرى بعد قليل، أو اتصل بالعيادة.';\n  else if (conflict && conflict.outcome === 'conflict') text = 'عذراً 🙏 بسبب مشكل تقني لم نتمكن من التأكد من موعدك. سيتواصل معك موظف العيادة للتأكيد.';\n  else if (v.action === 'reschedule') text += '\\n(ملاحظة: لم نتمكن من إلغاء موعدك القديم تلقائياً، سيتواصل معك موظف العيادة.)';\n}\nconst voiceOn = ['true', 'yes', 'نعم', '1'].includes(String(m.voice_replies || '').trim().toLowerCase());\nreturn [{\n  json: {\n    psid: m.psid,\n    final_text: text.slice(0, 1900),\n    image_url: conflict && conflict.outcome !== 'booked' ? '' : (v.image_url || ''),\n    voice: Boolean(m.voice_in && voiceOn),\n    tts_text: text.replace(/[•*_#]/g, '').slice(0, 700),\n    tts_model: m.tts_model,\n    tts_voice: m.tts_voice,\n  },\n}];\n"
+      },
+      "id": "37b6f97e-ce4b-4562-bab9-831de00a3706",
+      "name": "11. تجهيز الإرسال",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32512,
+        4736
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "me",
+        "edge": "messages",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('11. تجهيز الإرسال').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: $('11. تجهيز الإرسال').first().json.final_text }) }) }}"
+        }
+      },
+      "id": "0de906a8-2dfe-4878-bf90-56fe8ff6f6bc",
+      "name": "12أ. إرسال النص",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        32736,
+        4736
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "09507a8b-89f4-46fa-8ee4-5bf25233c5aa",
+              "leftValue": "={{ $('11. تجهيز الإرسال').first().json.image_url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "aade07a8-8ff3-4b4e-9ead-254d421aa035",
+      "name": "صورة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        32944,
+        4736
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "me",
+        "edge": "messages",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('11. تجهيز الإرسال').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('11. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }) }}"
+        }
+      },
+      "id": "cd83b747-ac11-4ee2-a923-e17f00a40e8e",
+      "name": "12ب. إرسال الصورة",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        33168,
+        4640
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "db89b825-df5b-41d5-9c22-b8ecd238924f",
+              "leftValue": "={{ $('11. تجهيز الإرسال').first().json.voice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "96d2b34b-e9cb-4578-95c1-c90a44ef15b6",
+      "name": "رد صوتي؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        33392,
+        4784
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{ $('11. تجهيز الإرسال').first().json.tts_model }}:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [{ text: $('11. تجهيز الإرسال').first().json.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $('11. تجهيز الإرسال').first().json.tts_voice } } } } }) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "id": "00fe99a8-c32f-4112-813f-1bc1369047f6",
+      "name": "13أ. تحويل الرد إلى صوت",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        33616,
+        4640
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 13ب. تحويل الصوت الخام من Gemini (PCM) إلى ملف WAV يقبله مسنجر\n// إذا لم يرجع صوت: wav_b64 فارغ ← يُرسل الرد مكتوباً\nconst parts = $input.first().json.candidates?.[0]?.content?.parts || [];\nconst part = parts.find((p) => p.inlineData && p.inlineData.data);\nif (!part) return [{ json: { wav_b64: '' } }];\nconst mime = String(part.inlineData.mimeType || '');\nconst pcm = Buffer.from(part.inlineData.data, 'base64');\nif (/wav|mpeg|mp3|ogg/.test(mime)) return [{ json: { wav_b64: part.inlineData.data } }];\nconst rate = Number((/rate=(\\d+)/.exec(mime) || [])[1]) || 24000;\nconst h = Buffer.alloc(44);\nh.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8);\nh.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);\nh.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);\nh.write('data', 36); h.writeUInt32LE(pcm.length, 40);\nreturn [{ json: { wav_b64: Buffer.concat([h, pcm]).toString('base64') } }];\n"
+      },
+      "id": "1621ca40-e6a7-47fe-9c4b-c687d35ab5b8",
+      "name": "13ب. تجهيز ملف الصوت",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        33824,
+        4640
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "wav_b64",
+        "options": {
+          "fileName": "reply.wav",
+          "mimeType": "audio/wav"
+        }
+      },
+      "id": "ae3b217c-69d0-43a1-80e8-210aaf2e44d3",
+      "name": "13ج. ملف WAV",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        34048,
+        4640
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "me",
+        "edge": "messages",
+        "sendBinaryData": true,
+        "binaryPropertyName": "filedata:data",
+        "options": {
+          "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('11. تجهيز الإرسال').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'audio', payload: { is_reusable: false } } }) }) }}"
+        }
+      },
+      "id": "b31a0012-7813-4ac3-a691-f769ac846864",
+      "name": "13د. إرسال الصوت",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        34272,
+        4640
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "options": {
+          "maxTokens": 700,
+          "temperature": 0.5,
+          "timeout": 45000,
+          "maxRetries": 1
+        }
+      },
+      "id": "fec2b547-4a18-4fc5-8254-23ba92abe7af",
+      "name": "OpenRouter: Nemotron Ultra (أساسي)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        33264,
+        3808
+      ]
+    },
+    {
+      "parameters": {
+        "model": "baidu/ernie-5.5-flash-preview:free",
+        "options": {
+          "maxTokens": 700,
+          "temperature": 0.5,
+          "timeout": 45000,
+          "maxRetries": 1
+        }
+      },
+      "id": "6d65cbb7-93fe-460b-8f0e-76b63d538188",
+      "name": "OpenRouter: ERNIE (احتياطي)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        33440,
+        4000
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.att_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "eb4c1ad8-61a0-4781-8285-0740ee428d21",
+      "name": "⬇️ تحميل الصوت",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32096,
+        3088
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1b2c3d4-0001-4000-8000-000000000001",
+              "name": "content",
+              "type": "object",
+              "value": "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}"
+            },
+            {
+              "id": "a1b2c3d4-0001-4000-8000-000000000002",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.error ? String($json.error.message || $json.error) : '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "553115cf-0829-4420-80fd-8a27cac25a42",
+      "name": "🎤 تفريغ الصوت",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32672,
+        3088
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b2c3d4e5-0002-4000-8000-000000000001",
+              "name": "content",
+              "type": "object",
+              "value": "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}"
+            },
+            {
+              "id": "b2c3d4e5-0002-4000-8000-000000000002",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.error ? String($json.error.message || $json.error) : '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d3318992-7602-4826-9744-5852919ab5a9",
+      "name": "🖼️ قراءة الصورة",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        32608,
+        3872
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "destinationKey": "b64",
+        "options": {}
+      },
+      "id": "c87ac021-dbd3-4a34-bcda-ac03a35f841f",
+      "name": "🔢 الصوت base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        32272,
+        3088
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ($('⬇️ تحميل الصوت').item.binary && $('⬇️ تحميل الصوت').item.binary.data && $('⬇️ تحميل الصوت').item.binary.data.mimeType) || 'audio/ogg', data: $json.b64 } }, { text: 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]' } ] }], generationConfig: { temperature: 0, maxOutputTokens: 600 } }) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "id": "ee97586c-1c2c-4ce4-ba0c-0a79c23ee2bb",
+      "name": "Gemini: تفريغ الصوت",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32432,
+        3088
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.att_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "41e81351-3d5b-4488-a7cf-751118f736f3",
+      "name": "⬇️ تحميل الصورة",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32048,
+        3952
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "destinationKey": "b64",
+        "options": {}
+      },
+      "id": "0289aed2-b658-408d-965b-cb6dbf0f374c",
+      "name": "🔢 الصورة base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        32208,
+        3952
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ($('⬇️ تحميل الصورة').item.binary && $('⬇️ تحميل الصورة').item.binary.data && $('⬇️ تحميل الصورة').item.binary.data.mimeType) || 'image/jpeg', data: $json.b64 } }, { text: 'صف هذه الصورة باختصار شديد وبالعربية في سطرين. إذا كان فيها نص فاكتب أهم ما فيه. إذا كانت وثيقة طبية (تحليل، أشعة، وصفة، تقرير) فاذكر نوعها فقط ولا تفسّر محتواها الطبي.' } ] }], generationConfig: { temperature: 0.2, maxOutputTokens: 300 } }) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "id": "c0de5e87-210b-414e-80bd-6be59b70001a",
+      "name": "Gemini: قراءة الصورة",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        32384,
+        3952
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c3d4e5f6-0003-4000-8000-000000000001",
+              "leftValue": "={{ $json.wav_b64 }}",
+              "operator": {
+                "operation": "notEmpty",
+                "singleValue": true,
+                "type": "string"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          }
+        },
+        "options": {}
+      },
+      "id": "79455cd1-1997-456f-9371-08d7a25c6db8",
+      "name": "صوت جاهز؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        34720,
+        4912
+      ]
+    },
+    {
+      "id": "461beb8b-fa9d-4b82-a043-b8f40731dadc",
+      "name": "5ج. قراءة ملفات المرضى",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1870,
+        560
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}"
+        },
+        "filtersUI": {},
+        "operation": "read",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Patients"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "1bea30d3-c02a-4e18-9bce-677eabdd19d0",
+      "name": "تجهيز ملف المريض",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3540,
+        -40
+      ],
+      "parameters": {
+        "jsCode": "// تجهيز ملف المريض في الخلفية: يُنشأ أو يُحدَّث فقط بعد تأكيد الحجز\nconst c = $input.first().json;\nif (c.outcome !== 'booked') return [];\nconst v = $('8. التحقق من الرد').first().json;\nconst ctx = $('6. تجهيز السياق').first().json;\nconst norm = (s) => String(s || '').trim().replace(/\\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه').toLowerCase();\nconst phone = String(v['الهاتف'] || '');\nconst name = String(v['اسم_المريض'] || '');\nconst existing = (ctx.patient_files || []).find((f) => f.phone === phone && norm(f.name) === norm(name));\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst id = existing ? existing.id : 'P' + ctx.now.date.replace(/-/g, '').slice(2) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();\nreturn [{\n  json: {\n    'رقم_الملف': id,\n    'الاسم': name,\n    'الهاتف': phone,\n    'القناة': 'مسنجر',\n    'معرف_المحادثة': ctx.psid,\n    'تاريخ_الإنشاء': existing && existing.created ? existing.created : stamp,\n    'آخر_موعد': `${v['التاريخ']} ${v['الساعة']}`,\n    'عدد_المواعيد': String((existing ? existing.count : 0) + (v.action === 'reschedule' ? 0 : 1)),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "5d33d3c4-df6d-4c8e-ba53-ae7be8e7a22b",
+      "name": "9هـ. حفظ ملف المريض",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3760,
+        -40
+      ],
+      "parameters": {
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [
+            "رقم_الملف"
+          ],
+          "schema": [],
+          "value": {}
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('⚙️ الإعدادات').first().json.sheet_id }}"
+        },
+        "operation": "appendOrUpdate",
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        },
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Patients"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "content": "## 1️⃣ الربط مع فيسبوك\n- غيّر المسار **messenger-clinic-name** في عقدتي Webhook (نفس الاسم في الزوج).\n- **🔑 رمز التحقق**: كلمة جديدة لهذه العيادة.\n- في Meta ← Webhooks: الرابط `https://n8n-تاعك/webhook/المسار` + نفس الرمز، ثم اشترك في `messages`.",
+        "width": 460,
+        "height": 260,
+        "color": 4
+      },
+      "id": "8853cb7d-3373-4405-9eea-f5f22475e5ae",
+      "name": "ملاحظة: Webhook: تحقق فيسبوك (GET)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        31832,
+        2084
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2️⃣ حماية التوقيع\nاختر حساب **Crypto** فيه **App Secret** تاع تطبيق Meta (App settings ← Basic).",
+        "width": 420,
+        "height": 170,
+        "color": 3
+      },
+      "id": "d5febf87-7f6c-44bf-8cf1-1c58f2c35aef",
+      "name": "ملاحظة: حساب توقيع فيسبوك",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        31880,
+        2388
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3️⃣ إعدادات العيادة\n- `sheet_id`: معرّف جدول العيادة (نسخة من القالب).\n- `voice_replies`: true أو false.",
+        "width": 420,
+        "height": 190,
+        "color": 4
+      },
+      "id": "88995a47-ea75-49d1-965f-77b924157739",
+      "name": "ملاحظة: ⚙️ الإعدادات",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        31352,
+        3120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4️⃣ صفحة فيسبوك\nفي **كل عُقد Facebook Graph** (جاري الكتابة، رد: عطل تقني، 12أ، 12ب، 13د): حساب **Facebook Graph API** فيه Page Access Token تاع صفحة العيادة.",
+        "width": 420,
+        "height": 210,
+        "color": 3
+      },
+      "id": "86caef88-1b6c-435c-b8d8-3d5f3137557c",
+      "name": "ملاحظة: ⌨️ جاري الكتابة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        31576,
+        3100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5️⃣ Google Sheets\nفي كل عُقد Google Sheets (5أ، 5ب، 5ج، 9أ، 9ب، 9ج، 9د، 9هـ): حساب Google تاع العيادة أو حسابك.",
+        "width": 420,
+        "height": 190,
+        "color": 3
+      },
+      "id": "8360e479-8e6c-4da5-b296-5ba3e71942c7",
+      "name": "ملاحظة: 5أ. قراءة معلومات العيادة",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        32680,
+        3100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 6️⃣ الذكاء الاصطناعي\n- **OpenRouter** (مشحون) في النموذجين.\n- **Postgres** في ذاكرة المحادثة.\n- عُقد HTTP (Gemini: تفريغ الصوت، Gemini: قراءة الصورة، 13أ): اختر حساب **Gemini** يدوياً.",
+        "width": 460,
+        "height": 260,
+        "color": 3
+      },
+      "id": "1c29b85a-2d3a-42c3-a51a-2e41cada9211",
+      "name": "ملاحظة: 7. المساعد الذكي",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        33336,
+        3040
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ✅ قبل التفعيل\n- امسح بيانات التجربة من Appointments و Handoffs و Patients.\n- عمّر ورقة Clinic.\n- Publish، ثم جرّب نص + صوت + حجز.",
+        "width": 420,
+        "height": 200,
+        "color": 5
+      },
+      "id": "8c34d475-1e93-45f1-9db9-f243bfe59405",
+      "name": "ملاحظة: 11. تجهيز الإرسال",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        32472,
+        4476
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook: تحقق فيسبوك (GET)": {
+      "main": [
+        [
+          {
+            "node": "🔑 رمز التحقق",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔑 رمز التحقق": {
+      "main": [
+        [
+          {
+            "node": "الرمز صحيح؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الرمز صحيح؟": {
+      "main": [
+        [
+          {
+            "node": "رد: hub.challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رد: رمز خاطئ (403)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حساب توقيع فيسبوك": {
+      "main": [
+        [
+          {
+            "node": "التوقيع صحيح؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التوقيع صحيح؟": {
+      "main": [
+        [
+          {
+            "node": "1. فرز الرسائل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. فرز الرسائل": {
+      "main": [
+        [
+          {
+            "node": "2. معالجة كل رسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة واحدة": {
+      "main": [
+        [
+          {
+            "node": "⚙️ الإعدادات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⚙️ الإعدادات": {
+      "main": [
+        [
+          {
+            "node": "⌨️ جاري الكتابة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⌨️ جاري الكتابة": {
+      "main": [
+        [
+          {
+            "node": "3. نوع المحتوى",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. نوع المحتوى": {
+      "main": [
+        [
+          {
+            "node": "صوت أم صورة؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "صوت أم صورة؟": {
+      "main": [
+        [
+          {
+            "node": "⬇️ تحميل الصوت",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "⬇️ تحميل الصورة",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4. نص الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. نص الرسالة": {
+      "main": [
+        [
+          {
+            "node": "5أ. قراءة معلومات العيادة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5أ. قراءة معلومات العيادة": {
+      "main": [
+        [
+          {
+            "node": "5ب. قراءة المواعيد",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رد: عطل تقني",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5ب. قراءة المواعيد": {
+      "main": [
+        [
+          {
+            "node": "5ج. قراءة ملفات المرضى",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رد: عطل تقني",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. تجهيز السياق": {
+      "main": [
+        [
+          {
+            "node": "7. المساعد الذكي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ذاكرة المحادثة": {
+      "ai_memory": [
+        [
+          {
+            "node": "7. المساعد الذكي",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. المساعد الذكي": {
+      "main": [
+        [
+          {
+            "node": "8. التحقق من الرد",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "8. التحقق من الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. التحقق من الرد": {
+      "main": [
+        [
+          {
+            "node": "9. نوع الإجراء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. نوع الإجراء": {
+      "main": [
+        [
+          {
+            "node": "9أ. تسجيل الموعد",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "تجهيز التعديلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "9د. تسجيل طلب التواصل",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "11. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9أ. تسجيل الموعد": {
+      "main": [
+        [
+          {
+            "node": "9ب. إعادة قراءة المواعيد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9ب. إعادة قراءة المواعيد": {
+      "main": [
+        [
+          {
+            "node": "10. فحص التعارض",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10. فحص التعارض": {
+      "main": [
+        [
+          {
+            "node": "تعديلات مطلوبة؟",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "تجهيز ملف المريض",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تعديلات مطلوبة؟": {
+      "main": [
+        [
+          {
+            "node": "تجهيز التعديلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "11. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز التعديلات": {
+      "main": [
+        [
+          {
+            "node": "9ج. تحديث حالة المواعيد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9ج. تحديث حالة المواعيد": {
+      "main": [
+        [
+          {
+            "node": "11. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9د. تسجيل طلب التواصل": {
+      "main": [
+        [
+          {
+            "node": "11. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12أ. إرسال النص": {
+      "main": [
+        [
+          {
+            "node": "صورة؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "صورة؟": {
+      "main": [
+        [
+          {
+            "node": "12ب. إرسال الصورة",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "رد صوتي؟": {
+      "main": [
+        [
+          {
+            "node": "13أ. تحويل الرد إلى صوت",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12أ. إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13أ. تحويل الرد إلى صوت": {
+      "main": [
+        [
+          {
+            "node": "13ب. تجهيز ملف الصوت",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12أ. إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13ج. ملف WAV": {
+      "main": [
+        [
+          {
+            "node": "13د. إرسال الصوت",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: رسائل مسنجر (POST)": {
+      "main": [
+        [
+          {
+            "node": "حساب توقيع فيسبوك",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter: Nemotron Ultra (أساسي)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "7. المساعد الذكي",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter: ERNIE (احتياطي)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "7. المساعد الذكي",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "🎤 تفريغ الصوت": {
+      "main": [
+        [
+          {
+            "node": "4. نص الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🖼️ قراءة الصورة": {
+      "main": [
+        [
+          {
+            "node": "4. نص الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⬇️ تحميل الصوت": {
+      "main": [
+        [
+          {
+            "node": "🔢 الصوت base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔢 الصوت base64": {
+      "main": [
+        [
+          {
+            "node": "Gemini: تفريغ الصوت",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: تفريغ الصوت": {
+      "main": [
+        [
+          {
+            "node": "🎤 تفريغ الصوت",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⬇️ تحميل الصورة": {
+      "main": [
+        [
+          {
+            "node": "🔢 الصورة base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "🔢 الصورة base64": {
+      "main": [
+        [
+          {
+            "node": "Gemini: قراءة الصورة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: قراءة الصورة": {
+      "main": [
+        [
+          {
+            "node": "🖼️ قراءة الصورة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. تجهيز الإرسال": {
+      "main": [
+        [
+          {
+            "node": "رد صوتي؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13ب. تجهيز ملف الصوت": {
+      "main": [
+        [
+          {
+            "node": "صوت جاهز؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "صوت جاهز؟": {
+      "main": [
+        [
+          {
+            "node": "13ج. ملف WAV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12أ. إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13د. إرسال الصوت": {
+      "main": [
+        [
+          {
+            "node": "صورة؟",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12أ. إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5ج. قراءة ملفات المرضى": {
+      "main": [
+        [
+          {
+            "node": "6. تجهيز السياق",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز ملف المريض": {
+      "main": [
+        [
+          {
+            "node": "9هـ. حفظ ملف المريض",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false
+}
