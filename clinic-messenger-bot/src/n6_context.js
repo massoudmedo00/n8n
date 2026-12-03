@@ -2,6 +2,9 @@
 const m = $('4. نص الرسالة').first().json;
 const clinicRows = sheetRows($('5أ. قراءة معلومات العيادة').all());
 const appts = sheetRows($('5ب. قراءة المواعيد').all());
+// ملفات المرضى (ورقة Patients): إذا تعذّرت قراءتها نكمل بدونها
+let patientFiles = [];
+try { patientFiles = sheetRows($('5ج. قراءة ملفات المرضى').all()).filter((r) => !r.error && str(r['رقم_الملف'])); } catch (e) { patientFiles = []; }
 
 if (!clinicRows.length || !('النوع' in clinicRows[0]) || !('القيمة' in clinicRows[0])) {
   throw new Error('ورقة Clinic فارغة أو أسماء الأعمدة غير صحيحة. المطلوب: النوع | الاسم | القيمة | الشرح');
@@ -24,8 +27,12 @@ const upcoming = mine
     service: str(a[COL.service]), name: str(a[COL.name]), phone: normPhone(a[COL.phone]),
   }));
 const last = mine[mine.length - 1] || {};
-const knownName = str(last[COL.name]);
-const knownPhone = validPhone(last[COL.phone]) ? normPhone(last[COL.phone]) : '';
+// الأشخاص اللي عندهم ملف من هذا الحساب (الأم تقدر تحجز لروحها ولولادها)
+const myFiles = patientFiles.filter((f) => str(f['معرف_المحادثة']) === m.psid)
+  .sort((a, b) => str(b['آخر_موعد']).localeCompare(str(a['آخر_موعد'])));
+const lastFile = myFiles[0] || {};
+const knownName = str(lastFile['الاسم']) || str(last[COL.name]);
+const knownPhone = validPhone(lastFile['الهاتف']) ? normPhone(lastFile['الهاتف']) : (validPhone(last[COL.phone]) ? normPhone(last[COL.phone]) : '');
 
 const free = computeFreeSlots(settings, appts, now);
 
@@ -51,6 +58,10 @@ else L.push('- لا توجد أوقات متاحة حالياً');
 L.push('', 'مواعيد هذا المريض القادمة (هذه هي الحقيقة حتى لو قالت المحادثة غير ذلك):');
 if (upcoming.length) upcoming.forEach((a) => L.push(`- [${a.id}] ${dayName(a.date)} ${a.date} الساعة ${a.time} — ${cleanText(a.service, 60) || 'بدون خدمة محددة'} — باسم ${cleanText(a.name, 60)}`));
 else L.push('- لا توجد');
+L.push('', 'ملفات المرضى المسجلة من هذا الحساب (لا تسأله إنشاء ملف، الملف يُنشأ تلقائياً عند الحجز):');
+if (myFiles.length) myFiles.slice(0, 5).forEach((f) => L.push(`- ${cleanText(f['الاسم'], 60)} — ${normPhone(f['الهاتف'])} — آخر موعد: ${str(f['آخر_موعد']) || '-'}`));
+else L.push('- لا يوجد (مريض جديد)');
+L.push('إذا كان عنده ملف واحد فاستعمل اسمه وهاتفه مباشرة واسأله فقط هل الموعد له. إذا كانت عدة ملفات اسأله لمن الموعد.');
 L.push('', `الاسم المسجل سابقاً: ${cleanText(knownName, 60) || 'لا يوجد'}`);
 L.push(`رقم الهاتف المسجل سابقاً: ${knownPhone || 'لا يوجد'}`);
 
@@ -65,5 +76,6 @@ return [{
     patient_appts: upcoming,
     known_name: knownName,
     known_phone: knownPhone,
+    patient_files: myFiles.map((f) => ({ id: str(f['رقم_الملف']), name: str(f['الاسم']), phone: normPhone(f['الهاتف']), created: str(f['تاريخ_الإنشاء']), count: Number(f['عدد_المواعيد']) || 0 })),
   },
 }];

@@ -180,6 +180,10 @@ class Engine {
           await this.s.sheets.nodeUpdate(docId, sheet, items.map((i) => i.json), p.columns.matchingColumns[0], p.options);
           return { out: items, outIndex: 0 };
         }
+        if (p.operation === 'appendOrUpdate') {
+          await this.s.sheets.nodeUpsert(docId, sheet, items.map((i) => i.json), p.columns.matchingColumns[0]);
+          return { out: items, outIndex: 0 };
+        }
         throw new Error('sheets op ' + p.operation);
       }
       case '@n8n/n8n-nodes-langchain.googleGemini': {

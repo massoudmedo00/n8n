@@ -192,6 +192,24 @@ async function mixed() {
   ok(!env.sent.some((s) => /undefined|null|\[object/.test(s.params.message || '')), 'لا توجد رسائل فيها undefined أو null');
   ok(!(env.systems[P(5)] || '').includes('كريم') && !(env.systems[P(5)] || '').includes('BOLD'), 'المساعد لا يرى بيانات المرضى الآخرين');
 
+  console.log('\n🧪 2ب) ملف المريض يُنشأ في الخلفية مع الحجز');
+  const files = env.sheets.objects('Patients');
+  const f7 = files.find((f) => f['معرف_المحادثة'] === P(7));
+  ok(!f7, 'حجز بدون هاتف لم يُنشئ ملفاً (الملف فقط بعد تأكيد الحجز)');
+  beh[P(30)] = ({ system }) => { const s = slotsFrom(system)[2]; return J({ reply: 'تم حجز موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'ليلى بن علي', patient_phone: '0661000030' }); };
+  await env.engine.runAndWait(entries(ev.text(P(30), 'نعم', 'pf1')));
+  let pf = env.sheets.objects('Patients').filter((f) => f['معرف_المحادثة'] === P(30));
+  ok(pf.length === 1 && pf[0]['رقم_الملف'].startsWith('P') && pf[0]['عدد_المواعيد'] === '1' && pf[0]['الهاتف'] === '0661000030', 'بعد الحجز: ملف جديد (رقم ملف، الاسم، الهاتف، عدد المواعيد = 1)');
+  beh[P(30)] = ({ system }) => J({ reply: system.includes('ليلى بن علي — 0661000030') ? 'مرحبا ليلى' : '?' });
+  await env.engine.runAndWait(entries(ev.text(P(30), 'سلام', 'pf2')));
+  ok(env.texts(P(30)).at(-1) === 'مرحبا ليلى', 'كي يرجع: المساعد يعرف اسمه وهاتفه من الملف');
+  beh[P(30)] = ({ system }) => { const s = slotsFrom(system)[4]; return J({ reply: 'تم حجز موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'ليلى بن علي', patient_phone: '0661000030' }); };
+  await env.engine.runAndWait(entries(ev.text(P(30), 'نعم', 'pf3')));
+  beh[P(30)] = ({ system }) => { const s = slotsFrom(system)[6]; return J({ reply: 'تم حجز موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'ياسين بن علي', patient_phone: '0661000030' }); };
+  await env.engine.runAndWait(entries(ev.text(P(30), 'نعم لولدي ياسين', 'pf4')));
+  pf = env.sheets.objects('Patients').filter((f) => f['معرف_المحادثة'] === P(30));
+  ok(pf.length === 2 && pf.find((f) => f['الاسم'] === 'ليلى بن علي')['عدد_المواعيد'] === '2', 'حجز ثاني لنفس الشخص يحدّث نفس الملف (2 مواعيد)، وحجز للولد ينشئ ملفاً منفصلاً');
+
   console.log('\n🧪 3) الذاكرة: المساعد يتذكر المحادثة');
   beh[P(20)] = ({ history }) => J({ reply: history.length ? `تذكرت: ${history[0].human}` : 'أهلا، واش اسمك؟' });
   await env.engine.runAndWait(entries(ev.text(P(20), 'سلام', 'mm1')));
@@ -239,7 +257,7 @@ async function quota() {
   };
   const q = await measure('رسالة عادية', () => J({ reply: 'أهلا' }));
   await measure('حجز موعد', bookBeh(1, (s) => s[0]));
-  ok(q.read === 2 && q.write === 0, 'رسالة عادية = قراءتان فقط (الذاكرة داخل n8n لا تستهلك Google Sheets)');
+  ok(q.read === 3 && q.write === 0, 'رسالة عادية = 3 قراءات فقط (العيادة + المواعيد + ملفات المرضى)، والذاكرة لا تستهلك Google Sheets');
 }
 
 (async () => {

@@ -145,6 +145,8 @@ add('5ب. قراءة المواعيد', 'n8n-nodes-base.googleSheets', 4.5, [176
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1760, 640],
   graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'عذراً 🙏 عندنا مشكل تقني مؤقت. من فضلك أعد إرسال رسالتك بعد قليل، أو اتصل بالعيادة مباشرة.' }) }`),
   { executeOnce: true, onError: 'continueRegularOutput' });
+add('5ج. قراءة ملفات المرضى', 'n8n-nodes-base.googleSheets', 4.5, [1870, 560], sheetsRead('Patients'),
+  { ...RETRY, maxTries: 2, alwaysOutputData: true, executeOnce: true, onError: 'continueRegularOutput' });
 add('6. تجهيز السياق', 'n8n-nodes-base.code', 2, [1980, 400], { jsCode: withLib('n6_context.js') });
 
 add('7. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [2200, 400], {
@@ -187,6 +189,13 @@ add('9ج. تحديث حالة المواعيد', 'n8n-nodes-base.googleSheets', 
 add('9د. تسجيل طلب التواصل', 'n8n-nodes-base.googleSheets', 4.5, [2880, 640], sheetsAppend('Handoffs'),
   { ...RETRY, onError: 'continueRegularOutput' });
 
+// ملف المريض: يُنشأ أو يُحدَّث في الخلفية بعد تأكيد الحجز فقط
+add('تجهيز ملف المريض', 'n8n-nodes-base.code', 2, [3540, -40], { jsCode: src('n_patient_file.js') });
+add('9هـ. حفظ ملف المريض', 'n8n-nodes-base.googleSheets', 4.5, [3760, -40], {
+  resource: 'sheet', operation: 'appendOrUpdate', documentId: doc, sheetName: tab('Patients'),
+  columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['رقم_الملف'], schema: [] },
+  options: { cellFormat: 'RAW', handlingExtraData: 'ignoreIt' },
+}, { ...RETRY, maxTries: 3, onError: 'continueRegularOutput' });
 add('11. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [4200, 400], { jsCode: src('n11_send_prep.js') }, { executeOnce: true });
 add('12أ. إرسال النص', 'n8n-nodes-base.facebookGraphApi', 1, [4420, 400],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
@@ -235,7 +244,8 @@ const connections = {
   '🖼️ قراءة الصورة': { main: m('4. نص الرسالة') },
   '4. نص الرسالة': { main: m('5أ. قراءة معلومات العيادة') },
   '5أ. قراءة معلومات العيادة': { main: m('5ب. قراءة المواعيد', 'رد: عطل تقني') },
-  '5ب. قراءة المواعيد': { main: m('6. تجهيز السياق', 'رد: عطل تقني') },
+  '5ب. قراءة المواعيد': { main: m('5ج. قراءة ملفات المرضى', 'رد: عطل تقني') },
+  '5ج. قراءة ملفات المرضى': { main: m('6. تجهيز السياق') },
   '6. تجهيز السياق': { main: m('7. المساعد الذكي') },
   'OpenRouter: Nemotron Ultra (أساسي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
   'OpenRouter: ERNIE (احتياطي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
@@ -245,7 +255,8 @@ const connections = {
   '9. نوع الإجراء': { main: m('9أ. تسجيل الموعد', 'تجهيز التعديلات', '9د. تسجيل طلب التواصل', '11. تجهيز الإرسال') },
   '9أ. تسجيل الموعد': { main: m('9ب. إعادة قراءة المواعيد') },
   '9ب. إعادة قراءة المواعيد': { main: m('10. فحص التعارض') },
-  '10. فحص التعارض': { main: m('تعديلات مطلوبة؟') },
+  '10. فحص التعارض': { main: [[{ node: 'تعديلات مطلوبة؟', type: 'main', index: 0 }, { node: 'تجهيز ملف المريض', type: 'main', index: 0 }]] },
+  'تجهيز ملف المريض': { main: m('9هـ. حفظ ملف المريض') },
   'تعديلات مطلوبة؟': { main: m('تجهيز التعديلات', '11. تجهيز الإرسال') },
   'تجهيز التعديلات': { main: m('9ج. تحديث حالة المواعيد') },
   '9ج. تحديث حالة المواعيد': { main: m('11. تجهيز الإرسال') },

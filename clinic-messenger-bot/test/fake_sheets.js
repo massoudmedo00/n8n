@@ -52,6 +52,16 @@ class FakeSheets {
       h.forEach((k, j) => { if (k in o && k !== matchCol) row[j] = String(o[k]); });
     }
   }
+  async nodeUpsert(docId, tab, objects, matchCol) {
+    await this.call('read', docId, tab);
+    await this.call('write', docId, tab);
+    const h = this.tabs[tab][0]; const mi = h.indexOf(matchCol);
+    for (const o of objects) {
+      const row = this.tabs[tab].slice(1).find((r) => String(r[mi]) === String(o[matchCol]));
+      if (row) h.forEach((k, j) => { if (k in o) row[j] = String(o[k]); });
+      else this.tabs[tab].push(h.map((k) => (o[k] === undefined ? '' : String(o[k]))));
+    }
+  }
   objects(tab) { return this.rows(tab); }
 }
 module.exports = { FakeSheets };
