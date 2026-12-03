@@ -156,10 +156,10 @@ add('7. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [2200
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
 // نماذج المحادثة عبر OpenRouter (مجانية). الاحتياطي يُستعمل تلقائياً إذا فشل الأساسي.
 add('OpenRouter: Nemotron Ultra (أساسي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2140, 640], {
-  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.6, maxTokens: 2048, timeout: 45000, maxRetries: 1 },
+  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.5, maxTokens: 700, timeout: 45000, maxRetries: 1 },
 });
 add('OpenRouter: ERNIE (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2480, 640], {
-  model: 'baidu/ernie-5.5-flash-preview:free', options: { temperature: 0.6, maxTokens: 2048, timeout: 45000, maxRetries: 1 },
+  model: 'baidu/ernie-5.5-flash-preview:free', options: { temperature: 0.5, maxTokens: 700, timeout: 45000, maxRetries: 1 },
 });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [2300, 640], {
   sessionIdType: 'customKey', sessionKey: '={{ $json.psid }}', contextWindowLength: 10,
