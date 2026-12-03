@@ -154,12 +154,12 @@ add('7. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [2200
   needsFallback: true,
   options: { systemMessage: '=' + src('system_prompt.txt') + '\n{{ $json.context }}' },
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
-add('Google Gemini', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1.1, [2140, 640], {
-  modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.6, maxOutputTokens: 1024 },
+// نماذج المحادثة عبر OpenRouter (مجانية). الاحتياطي يُستعمل تلقائياً إذا فشل الأساسي.
+add('OpenRouter: Nemotron Ultra (أساسي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2140, 640], {
+  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.6, maxTokens: 2048, timeout: 45000, maxRetries: 1 },
 });
-// نموذج احتياطي: إذا طاح الأساسي (404/503) يستعمله الـ Agent وحدو
-add('Gemini (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1.1, [2480, 640], {
-  modelName: 'models/gemini-flash-lite-latest', options: { temperature: 0.6, maxOutputTokens: 1024 },
+add('OpenRouter: ERNIE (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2480, 640], {
+  model: 'baidu/ernie-5.5-flash-preview:free', options: { temperature: 0.6, maxTokens: 2048, timeout: 45000, maxRetries: 1 },
 });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [2300, 640], {
   sessionIdType: 'customKey', sessionKey: '={{ $json.psid }}', contextWindowLength: 10,
@@ -237,8 +237,8 @@ const connections = {
   '5أ. قراءة معلومات العيادة': { main: m('5ب. قراءة المواعيد', 'رد: عطل تقني') },
   '5ب. قراءة المواعيد': { main: m('6. تجهيز السياق', 'رد: عطل تقني') },
   '6. تجهيز السياق': { main: m('7. المساعد الذكي') },
-  'Google Gemini': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
-  'Gemini (احتياطي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
+  'OpenRouter: Nemotron Ultra (أساسي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
+  'OpenRouter: ERNIE (احتياطي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'ذاكرة المحادثة': { ai_memory: [[{ node: '7. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '7. المساعد الذكي': { main: m('8. التحقق من الرد', '8. التحقق من الرد') },
   '8. التحقق من الرد': { main: m('9. نوع الإجراء') },
