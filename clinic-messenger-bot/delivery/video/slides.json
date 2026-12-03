@@ -1,0 +1,14 @@
+[
+ {"kind":"title","title":"ربط صفحة العيادة بالمساعد الذكي","sub":"دليل عملي للطبيب • 8 خطوات • تقريباً 20 دقيقة","note":"أنت تبقى المالك الوحيد لصفحتك 🔒"},
+ {"kind":"list","step":"قبل ما نبداو","title":"واش تحتاج","items":["💻 حاسوب و إنترنت","👤 حساب فيسبوك مدير صفحة العيادة","🏢 Meta Business Suite تاع العيادة","📱 رقم هاتف للتأكيد","🎥 مكالمة فيديو مع المختص (مشاركة الشاشة)"]},
+ {"kind":"step","step":"الخطوة 1","title":"حساب مطوّر في Meta","path":["developers.facebook.com","Get Started","تأكيد رقم الهاتف"],"tip":"مرة وحدة برك، وبلاش"},
+ {"kind":"step","step":"الخطوة 2","title":"صنع التطبيق","path":["My Apps","Create App","النوع: Business","اختار Business تاع العيادة"],"tip":"اسم التطبيق: مثلاً «مساعد عيادة الشفاء»"},
+ {"kind":"step","step":"الخطوة 3","title":"إضافة Messenger","path":["Add Product","Messenger","Set up"],"tip":"هذا اللي يخلّي التطبيق يقرا ويجاوب على رسائل الصفحة"},
+ {"kind":"step","step":"الخطوة 4","title":"مفتاح الصفحة (Token)","path":["Messenger Settings","Access Tokens","Add or Remove Pages","اختار صفحة العيادة","Generate Token","Copy"],"tip":"⚠️ ما تبعثوش في رسالة لحتى واحد"},
+ {"kind":"step","step":"الخطوة 5","title":"إدخال المفتاح في n8n","path":["n8n","Credentials","Facebook Graph API","Access Token ← لصق","Save"],"tip":"المختص يفتحلك الصفحة، وأنت تلصق المفتاح بيدك"},
+ {"kind":"step","step":"الخطوة 6","title":"السرّ تاع التطبيق (App Secret)","path":["App settings","Basic","App Secret ← Show","n8n ← Crypto ← Hmac Secret","Save"],"tip":"هذا يحمي البوت من الرسائل المزيفة"},
+ {"kind":"step","step":"الخطوة 7","title":"ربط الرسائل (Webhook)","path":["Messenger Settings","Webhooks","Add Callback URL","الرابط + رمز التحقق (يعطيهملك المختص)","Verify and Save","Add Subscriptions ← messages"],"tip":"من دُرك، كل رسالة توصل للصفحة توصل للمساعد"},
+ {"kind":"step","step":"الخطوة 8","title":"التشغيل للجميع","path":["App Mode: Live","App Review (إذا طلبتها Meta)","Business Verification بوثائق العيادة"],"tip":"قبل Live، البوت يجاوب غير على الحسابات المزادة للتجربة"},
+ {"kind":"list","step":"التجربة","title":"نتأكدو بلي كلش يخدم","items":["✉️ ابعث «شحال الكشف؟» من حساب آخر","🎤 ابعث رسالة صوتية ← يجاوبك بالصوت","📅 احجز موعد ← يبان في جدول Google Sheets","🩺 سؤال طبي ← ما يعطيش نصيحة ويقترح موعد"]},
+ {"kind":"title","title":"مبروك 🎉 المساعد راهو يخدم 24/24","sub":"صفحتك تبقى ملكك • تقدر تنحّي أي صلاحية في أي وقت","note":"Ai Automation By Messaoud"}
+]
