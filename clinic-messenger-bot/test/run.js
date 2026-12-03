@@ -181,7 +181,7 @@ async function mixed() {
   ok(env.inputs[P(4)][0].includes('🖼️') && h4 && h4['رابط_المرفق'].includes('lab-result') && h4['القناة'] === 'مسنجر', '🖼️ صورة تحليل طبي: لا تفسير، وتحويل للطبيب مع رابط الصورة');
   const img5 = env.msgs(P(5)).map((s) => JSON.parse(s.params.message)).find((m) => m.attachment?.type === 'image');
   ok(T(P(5))[0].includes('موقع') && img5 && img5.attachment.payload.url === 'https://example.com/map.png', '📍 إرسال صورة الموقع من ورقة Clinic');
-  ok(T(P(6))[0].includes('مشكل تقني') && env.sheets.objects('Handoffs').some((h) => h['معرف_المحادثة'] === P(6)), 'تعطّل Gemini: اعتذار + تحويل لموظف');
+  ok(T(P(6))[0].includes('عاود ابعثلي') && !env.sheets.objects('Handoffs').some((h) => h['معرف_المحادثة'] === P(6)), 'تعطّل Gemini: رسالة لطيفة "عاود ابعث" بدون تحويل لموظف');
   ok(T(P(7))[0].includes('رقم هاتفك') && !active(env.sheets).some((a) => a['معرف_المحادثة'] === P(7)), 'حجز بدون رقم هاتف: يطلب الرقم أولاً');
   ok(env.inputs[P(8)][0] === '👍' && T(P(8))[0] === 'العفو 😊', 'ملصق 👍 يُفهم كإعجاب');
   ok(T(P(9))[0] === 'من فضلك اكتب لي طلبك', 'فيديو أو ملف غير مدعوم: يطلب الكتابة');

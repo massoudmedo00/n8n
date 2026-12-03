@@ -2,15 +2,21 @@
 const ctx = $('6. تجهيز السياق').first().json;
 const inp = $input.first().json;
 
-const TECH_ERROR = 'عذراً 🙏 عندنا مشكل تقني صغير. أحد موظفي العيادة سيتواصل معك في أقرب وقت.';
+// إذا تعطّل Gemini (كل النماذج): رسالة لطيفة بدون تحويل للموظف
+const BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';
 let ai = null;
 let rawText = '';
 if (!inp.error) {
   rawText = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');
+  const cleaned = rawText.replace(/```(?:json)?/gi, '').trim();
   try {
-    const mm = rawText.match(/\{[\s\S]*\}/);
-    ai = JSON.parse(mm ? mm[0] : rawText);
-  } catch (e) { ai = null; }
+    const mm = cleaned.match(/\{[\s\S]*\}/);
+    ai = JSON.parse(mm ? mm[0] : cleaned);
+  } catch (e) {
+    // JSON مكسور: نحاول نستخرج الرد على الأقل
+    const r = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(cleaned);
+    if (r) { try { ai = { reply: JSON.parse('"' + r[1] + '"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }
+  }
 }
 
 let out;
@@ -26,10 +32,15 @@ if (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.tri
     reason: cleanText(ai.reason, 200),
     image: cleanText(ai.image, 40),
   };
-} else if (!inp.error && rawText && !/^\s*[{[]/.test(rawText)) {
-  out = { action: 'none', reply: rawText.trim().slice(0, 1900) }; // ردّ نصي عادي بدون JSON
+} else if (!inp.error && rawText.trim() && !/^\s*[{[]/.test(rawText)) {
+  out = { action: 'none', reply: rawText.replace(/```(?:json)?/gi, '').trim().slice(0, 1900) }; // ردّ نصي عادي
 } else {
-  out = { action: 'handoff', reply: TECH_ERROR, reason: 'خطأ تقني في المساعد الذكي: ' + cleanText(inp.error?.message || inp.error || 'رد غير مفهوم', 150) };
+  out = { action: 'none', reply: BUSY };
+}
+
+// إذا عنده موعد واحد فقط ولم يحدد رقم الحجز للإلغاء/التغيير، فهو المقصود
+if ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking_id && (ctx.patient_appts || []).length === 1) {
+  out.old_booking_id = ctx.patient_appts[0].id;
 }
 
 const freeSet = new Set();
