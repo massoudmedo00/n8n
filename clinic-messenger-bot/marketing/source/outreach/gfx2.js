@@ -31,7 +31,7 @@ const pages = {
     <div class="big" style="font-size:76px;margin-bottom:60px">واش <span class="acc">تربح؟</span></div>
     ${['✅ ما يروحلكش حتى مريض','✅ السكرتيرة ترتاح من التيليفون','✅ كل المواعيد في جدول منظم','✅ ما يعطيش نصائح طبية أبداً','✅ نركّبوه في يوم واحد'].map(x=>`<div style="width:100%;text-align:right;background:#ffffff10;border:2px solid #22d3a644;border-radius:26px;padding:28px 40px;font-size:46px;margin:12px 0">${x}</div>`).join('')}
     </div></div>`,
-  cta: `<div class="full"><div class="glow" style="background:#22d3a6;top:500px;left:90px;opacity:.5"></div><div class="c"><div class="big" style="font-size:84px">جرّبو <span class="acc">مجاناً</span><br>7 أيام 🎁</div>
+  cta: `<div class="full"><div class="glow" style="background:#22d3a6;top:500px;left:90px;opacity:.5"></div><div class="c"><div class="big" style="font-size:84px">جرّبو <span class="acc">مجاناً</span><br>3 أيام 🎁</div>
     <div class="mid" style="margin-top:50px">ردّ على هذي الرسالة بكلمة</div>
     <div style="margin-top:30px;font-size:80px;font-weight:900;background:#22d3a6;color:#03261c;padding:16px 70px;border-radius:30px">«نجرّب»</div>
     <div class="mid" style="margin-top:40px;font-size:44px">ونركّبوهولك على صفحتك</div>
