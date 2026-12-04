@@ -31,10 +31,12 @@ const pages = {
     <div class="big" style="font-size:76px;margin-bottom:60px">واش <span class="acc">تربح؟</span></div>
     ${['✅ ما يروحلكش حتى مريض','✅ السكرتيرة ترتاح من التيليفون','✅ كل المواعيد في جدول منظم','✅ ما يعطيش نصائح طبية أبداً','✅ نركّبوه في يوم واحد'].map(x=>`<div style="width:100%;text-align:right;background:#ffffff10;border:2px solid #22d3a644;border-radius:26px;padding:28px 40px;font-size:46px;margin:12px 0">${x}</div>`).join('')}
     </div></div>`,
-  cta: `<div class="full"><div class="glow" style="background:#22d3a6;top:500px;left:90px;opacity:.5"></div><div class="c"><div class="big" style="font-size:84px">جرّبو <span class="acc">مجاناً</span><br>3 أيام 🎁</div>
-    <div class="mid" style="margin-top:50px">ردّ على هذي الرسالة بكلمة</div>
-    <div style="margin-top:30px;font-size:80px;font-weight:900;background:#22d3a6;color:#03261c;padding:16px 70px;border-radius:30px">«نجرّب»</div>
-    <div class="mid" style="margin-top:40px;font-size:44px">ونركّبوهولك على صفحتك</div>
+  cta: `<div class="full"><div class="glow" style="background:#22d3a6;top:500px;left:90px;opacity:.45"></div><div class="c">
+    <span class="pill">🎁 عرض خاص للعيادات</span>
+    <div class="big" style="font-size:82px">تجربة <span class="acc">مجانية</span><br>لمدة 3 أيام</div>
+    <div class="mid" style="margin-top:44px;font-size:48px">على صفحة عيادتك مباشرة</div>
+    <div style="margin-top:50px;display:flex;flex-direction:column;gap:18px;font-size:42px;color:#e6f2ff">
+      <div>✔️ تركيب كامل من طرفنا</div><div>✔️ بدون أي التزام</div></div>
     <div style="margin-top:80px;font-size:50px;font-weight:700;background:#fff;color:#0c1b33;padding:22px 46px;border-radius:24px">Ai Automation By Messaoud</div></div></div>`,
 };
 const caps = ['المريض يحجز وحدو ✅','يبدّل الموعد بكلمة 🔄','يحجز لأفراد العائلة 👨‍👧','ما يعطيش نصائح طبية 🩺','يجاوب حتى بالصوت 🎤'];
