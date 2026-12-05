@@ -28,7 +28,7 @@ function nowParts(tz) {
     .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };
 }
-function fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ','); }
+function fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\s/g, ','); }
 function splitList(v) { return str(v).split(/[,،/|]+/).map((x) => x.trim()).filter(Boolean); }
 // البحث عن عنصر بالاسم بشكل متسامح (يقبل جزء من الاسم)
 function findByName(list, key, q) {
