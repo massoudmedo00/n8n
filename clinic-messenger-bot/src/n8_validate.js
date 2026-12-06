@@ -46,7 +46,7 @@ if ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking
 const freeSet = new Set();
 (ctx.free_slots || []).forEach((d) => d.times.forEach((t) => freeSet.add(d.date + ' ' + t)));
 const suggest = firstSlots(ctx.free_slots || [], 4);
-const suggestTxt = suggest.length ? 'الأوقات المتاحة القريبة:\n' + suggest.map((s) => '• ' + s).join('\n') : 'لا توجد أوقات متاحة حالياً.';
+const suggestTxt = suggest.length ? 'الأوقات الفارغة القريبة:\n' + suggest.map((s) => '• ' + s).join('\n') : 'ماكانش أوقات فارغة دُرك.';
 const findMine = (id) => (ctx.patient_appts || []).find((a) => a.id === id);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
 const deny = (reply) => ({ action: 'none', reply });
@@ -57,13 +57,13 @@ if (out.action === 'book' || out.action === 'reschedule') {
   out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');
   out.service = out.service || (old && old.service) || '';
   if (out.action === 'reschedule' && !old) {
-    out = deny('لم أجد هذا الموعد في مواعيدك القادمة. هل يمكنك تحديد الموعد الذي تريد تغييره؟');
+    out = deny('ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تبدّل؟');
   } else if (!freeSet.has(out.date + ' ' + out.time)) {
-    out = deny('عذراً، هذا الوقت غير متاح. ' + suggestTxt + '\nأي وقت يناسبك؟');
+    out = deny('سمحلي، هذا الوقت ماشي فارغ. ' + suggestTxt + '\nواش من وقت يناسبك؟');
   } else if (cleanText(out.patient_name, 60).length < 2) {
-    out = deny('من فضلك، ما هو الاسم الكامل للمريض حتى أسجل الموعد؟');
+    out = deny('عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏');
   } else if (!validPhone(out.patient_phone)) {
-    out = deny('من فضلك، أرسل لي رقم هاتفك (مثال: 0661234567) حتى تتواصل معك العيادة عند الحاجة.');
+    out = deny('عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');
   } else {
     out.booking_id = 'B' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
     // نفس أسماء أعمدة ورقة Appointments (عقدة Google Sheets تربطها تلقائياً)
@@ -76,7 +76,7 @@ if (out.action === 'book' || out.action === 'reschedule') {
   }
 } else if (out.action === 'cancel') {
   const a = findMine(out.old_booking_id);
-  if (!a) out = deny('لم أجد هذا الموعد في مواعيدك القادمة. هل يمكنك تحديد الموعد الذي تريد إلغاءه؟');
+  if (!a) out = deny('ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تلغي؟');
   else out.status_items = [{ [COL.id]: a.id, [COL.status]: 'ملغى' }];
 } else if (out.action === 'handoff') {
   // نفس أسماء أعمدة ورقة Handoffs
@@ -86,6 +86,22 @@ if (out.action === 'book' || out.action === 'reschedule') {
     'السبب': out.reason || 'طلب التحدث مع موظف', 'رسالة_المريض': cleanText(ctx.user_text, 500),
     'رابط_المرفق': ctx.att_url || '', 'الحالة': 'جديد',
   });
+}
+// الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)
+const GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);
+const words = cleanText(ctx.user_text, 200).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+const onlyGreeting = !ctx.voice_in && ctx.kind === 'text' && words.length > 0 && words.length <= 7 && words.every((w) => GREET_WORDS.has(w));
+if (onlyGreeting && out.action === 'none') {
+  const st = ctx.settings || {};
+  const hello = words.some((w) => /^(السلام|سلام|salam|slm|salem|salamo)$/.test(w)) ? 'وعليكم السلام' : (words.some((w) => /^(bonjour|bjr|salut|bonsoir|bsr)$/.test(w)) ? 'Bonjour' : 'أهلا وسهلا');
+  const who = [st.clinic_name, st.specialty || st.doctor_name].filter(Boolean).join(' — ');
+  const next = (ctx.patient_appts || [])[0];
+  const files = ctx.patient_files || [];
+  const nm = files.length === 1 ? ' ' + cleanText(files[0].name, 30).split(' ')[0] : '';
+  out.reply = next
+    ? `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\nعندك موعد ${dayName(next.date)} ${next.date} على ${next.time}. حاب تبدّلو، تلغيه، ولا حاجة أخرى؟`
+    : `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\nواش حاب: نحجزلك موعد، ولا تسقسي على الأسعار والأوقات؟`;
+  out.image = '';
 }
 out.image_url = (ctx.images || {})[out.image || ''] || '';
 out.status_items = out.status_items || [];

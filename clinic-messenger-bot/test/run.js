@@ -157,7 +157,7 @@ async function mixed() {
     env.engine.runAndWait(entries(ev.att(P(3), 'audio', 'https://cdn.fb/voice1.mp4', 'm3'))),
     env.engine.runAndWait(entries(ev.att(P(4), 'image', 'https://cdn.fb/lab-result.jpg', 'm4'))),
     env.engine.runAndWait(entries(ev.text(P(5), 'وين راكم؟', 'm5'))),
-    env.engine.runAndWait(entries(ev.text(P(6), 'سلام', 'm6'))),
+    env.engine.runAndWait(entries(ev.text(P(6), 'نحب نحجز', 'm6'))),
     env.engine.runAndWait(entries(ev.text(P(7), 'نعم', 'm7'))),
     env.engine.runAndWait(entries(ev.att(P(8), 'image', 'https://cdn.fb/sticker.png', 'm8', { sticker_id: 369239263222822 }))),
     env.engine.runAndWait(entries(ev.att(P(9), 'video', 'https://cdn.fb/v.mp4', 'm9'))),
@@ -171,7 +171,7 @@ async function mixed() {
   const T = env.texts; const appt = (id) => env.sheets.objects('Appointments').find((a) => a['رقم_الحجز'] === id);
 
   ok(appt('BOLD1')['الحالة'] === 'ملغى' && T(P(1))[0] === 'تم إلغاء موعدك ✅', 'إلغاء موعد المريض نفسه');
-  ok(appt('BOLD2')['الحالة'] === 'مؤكد' && T(P(2))[0].includes('لم أجد'), 'لا يمكن إلغاء موعد مريض آخر (حماية)');
+  ok(appt('BOLD2')['الحالة'] === 'مؤكد' && T(P(2))[0].includes('ما لقيتش'), 'لا يمكن إلغاء موعد مريض آخر (حماية)');
   ok(env.inputs[P(3)][0].startsWith('🎤 (رسالة صوتية من المريض): السلام عليكم') && T(P(3))[0] === 'الكشف بـ 2000 دج 😊', '🎤 رسالة صوتية: فُرّغت إلى نص وفهمها المساعد');
   const audio3 = env.msgs(P(3)).find((s) => s.file);
   const wav = audio3 && Buffer.from(audio3.file.data, 'base64');
@@ -182,11 +182,11 @@ async function mixed() {
   const img5 = env.msgs(P(5)).map((s) => JSON.parse(s.params.message)).find((m) => m.attachment?.type === 'image');
   ok(T(P(5))[0].includes('موقع') && img5 && img5.attachment.payload.url === 'https://example.com/map.png', '📍 إرسال صورة الموقع من ورقة Clinic');
   ok(T(P(6))[0].includes('عاود ابعثلي') && !env.sheets.objects('Handoffs').some((h) => h['معرف_المحادثة'] === P(6)), 'تعطّل Gemini: رسالة لطيفة "عاود ابعث" بدون تحويل لموظف');
-  ok(T(P(7))[0].includes('رقم هاتفك') && !active(env.sheets).some((a) => a['معرف_المحادثة'] === P(7)), 'حجز بدون رقم هاتف: يطلب الرقم أولاً');
+  ok(T(P(7))[0].includes('رقم الهاتف') && !active(env.sheets).some((a) => a['معرف_المحادثة'] === P(7)), 'حجز بدون رقم هاتف: يطلب الرقم أولاً');
   ok(env.inputs[P(8)][0] === '👍' && T(P(8))[0] === 'العفو 😊', 'ملصق 👍 يُفهم كإعجاب');
   ok(T(P(9))[0] === 'من فضلك اكتب لي طلبك', 'فيديو أو ملف غير مدعوم: يطلب الكتابة');
   ok(T(P(10))[0] === 'من فضلك أعد إرسال الرسالة', 'صوت تعذّر تحميله: يطلب إعادته بدون انهيار');
-  ok(T(P(11))[0].startsWith('عذراً، هذا الوقت غير متاح'), 'رفض وقت مخترع (03:00)');
+  ok(T(P(11))[0].startsWith('سمحلي، هذا الوقت ماشي فارغ'), 'رفض وقت مخترع (03:00)');
   ok(T(P(12))[0].includes('08:00'), '🎤 طلب حجز بالصوت يُفهم');
   ok(env.sent.filter((s) => JSON.parse(s.params.recipient).id === P(13) || JSON.parse(s.params.recipient).id === PAGE).length === 0, 'رسائل echo والإشعارات (delivered) تُتجاهل: البوت لا يرد على نفسه');
   ok(!env.sent.some((s) => /undefined|null|\[object/.test(s.params.message || '')), 'لا توجد رسائل فيها undefined أو null');
@@ -201,8 +201,11 @@ async function mixed() {
   let pf = env.sheets.objects('Patients').filter((f) => f['معرف_المحادثة'] === P(30));
   ok(pf.length === 1 && pf[0]['رقم_الملف'].startsWith('P') && pf[0]['عدد_المواعيد'] === '1' && pf[0]['الهاتف'] === '0661000030', 'بعد الحجز: ملف جديد (رقم ملف، الاسم، الهاتف، عدد المواعيد = 1)');
   beh[P(30)] = ({ system }) => J({ reply: system.includes('ليلى بن علي — 0661000030') ? 'مرحبا ليلى' : '?' });
-  await env.engine.runAndWait(entries(ev.text(P(30), 'سلام', 'pf2')));
+  await env.engine.runAndWait(entries(ev.text(P(30), 'سلام، عندي سؤال على الكشف', 'pf2')));
   ok(env.texts(P(30)).at(-1) === 'مرحبا ليلى', 'كي يرجع: المساعد يعرف اسمه وهاتفه من الملف');
+  await env.engine.runAndWait(entries(ev.text(P(30), 'السلام عليكم', 'pf2b')));
+  const g = env.texts(P(30)).at(-1);
+  ok(g.startsWith('وعليكم السلام 👋 مرحبا بيك ليلى في ') && /عندك موعد|واش حاب/.test(g), 'الترحيب: يعرّف بالعيادة ويسقسي واش حاب → ' + g.split('\n')[0]);
   beh[P(30)] = ({ system }) => { const s = slotsFrom(system)[4]; return J({ reply: 'تم حجز موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'ليلى بن علي', patient_phone: '0661000030' }); };
   await env.engine.runAndWait(entries(ev.text(P(30), 'نعم', 'pf3')));
   beh[P(30)] = ({ system }) => { const s = slotsFrom(system)[6]; return J({ reply: 'تم حجز موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'ياسين بن علي', patient_phone: '0661000030' }); };
