@@ -6,7 +6,7 @@ for (const r of sheetRows($('قراءة إعدادات المتجر').all())) if
 
 const products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => ({
   name: str(r['المنتج']), price: toNum(r['السعر']), sizes: splitList(r['المقاسات']), colors: splitList(r['الألوان']),
-  available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])), desc: str(r['الوصف']),
+  available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])), desc: str(r['الوصف']), image: str(r['الصورة']),
 }));
 const delivery = sheetRows($('قراءة أسعار التوصيل').all()).filter((r) => str(r['الولاية'])).map((r) => ({
   code: str(r['الرقم']), wilaya: str(r['الولاية']), office: toNum(r['سعر_المكتب']), home: toNum(r['سعر_الدار']),
@@ -17,19 +17,15 @@ const myOrders = sheetRows($('قراءة الطلبيات').all())
 const pending = [...myOrders].reverse().find((o) => o.status === ST.pending) || null;
 const last = myOrders[myOrders.length - 1] || null;
 
-const msg = $('رسالة واحدة').first().json;
-let userText = str(msg.text);
-if (!userText && msg.att_type === 'image') userText = '[الزبون بعث صورة]';
-else if (!userText && msg.att_type === 'audio') userText = '[الزبون بعث رسالة صوتية]';
-else if (!userText && msg.att_type === 'sticker') userText = '👍';
-else if (!userText) userText = '[رسالة بدون نص]';
+// نص الرسالة بعد تفريغ الصوت أو وصف الصورة
+const userText = str($('4. نص الرسالة').first().json.user_text) || '[رسالة بدون نص]';
 
 const lines = [];
 lines.push(`## معلومات المتجر`);
 lines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);
 for (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);
 lines.push(`\n## المنتجات (لا تذكر أي منتج أو سعر خارج هذه القائمة)`);
-for (const p of products) lines.push(`- ${p.name} | ${fmtDA(p.price)} دج | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'} | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.desc ? ' | ' + p.desc : ''}`);
+for (const p of products) lines.push(`- ${p.name} | ${fmtDA(p.price)} دج | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'} | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.desc ? ' | ' + p.desc : ''}${p.image ? ' | 📷 عندو صورة' : ''}`);
 lines.push(`\n## أسعار التوصيل (الولاية: للمكتب / للدار)`);
 lines.push(delivery.map((d) => `${d.code ? d.code + '-' : ''}${d.wilaya}: ${d.office ? fmtDA(d.office) : '—'} / ${d.home ? fmtDA(d.home) : '—'}`).join(' • '));
 lines.push(`\n## هذا الزبون`);

@@ -19,7 +19,11 @@ const ACTIONS = ['none', 'draft_order', 'confirm_order', 'cancel_order', 'handof
 let action = ACTIONS.includes(ai.action) ? ai.action : 'none';
 let reply = str(ai.reply).slice(0, 1900);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
-const out = { psid: ctx.psid, action, write: 'none', reply };
+const out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };
+
+// صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول
+const shown = str(ai.show_product) ? findByName(ctx.products, 'name', ai.show_product) : null;
+if (shown && /^https?:\/\//.test(shown.image)) out.image_url = shown.image;
 
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
@@ -27,7 +31,7 @@ const prev = ctx.pending || {};
 const known = ctx.last || {};
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
-function ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; return [{ json: out }]; }
+function ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
 
 if (action === 'draft_order') {
   const product = findByName(ctx.products, 'name', pick('product'));
@@ -84,6 +88,8 @@ if (action === 'confirm_order') {
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };
   out.reply = `✅ تم تأكيد الطلبية رقم ${p.id}\nتوصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'}. يعطيك الصحة 🙏`;
+  const item = [p.product, p.size && `مقاس ${p.size}`, p.color].filter(Boolean).join(' · ');
+  out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\n💰 ${p.total} دج\n👤 ${p.name} · ${p.phone}\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})`;
   return [{ json: out }];
 }
 
@@ -92,6 +98,7 @@ if (action === 'cancel_order') {
   if (!p) return ask(reply || 'ما لقيتش طلبية باش نلغيها.');
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };
+  if (p.status === ST.confirmed) out.notify = `❌ الزبون ألغى الطلبية المؤكدة ${p.id} (${p.product}، ${p.name} · ${p.phone})`;
   out.reply = `تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`;
   return [{ json: out }];
 }
@@ -103,6 +110,7 @@ if (action === 'handoff') {
     'السبب': str(ai.reason).slice(0, 200) || 'طلب التواصل', 'رسالة_الزبون': ctx.user_text.slice(0, 500), 'الحالة': 'جديد',
   };
   if (!out.reply) out.reply = 'وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏';
+  out.notify = `🙋 زبون يحب يهدر معاك\nالسبب: ${out.row['السبب']}\nرسالتو: ${ctx.user_text.slice(0, 300)}${known.phone ? `\n📞 ${known.name || ''} ${known.phone}` : ''}`;
   return [{ json: out }];
 }
 

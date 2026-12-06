@@ -8,7 +8,7 @@ const rows = (tab) => { const [h, ...r] = T[tab]; return r.map((x) => ({ json: O
 let orders = [];
 function run(text, aiOut) {
   const nodes = {
-    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }],
+    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text } }],
     'قراءة إعدادات المتجر': rows('Store'), 'قراءة المنتجات': rows('Products'), 'قراءة أسعار التوصيل': rows('Delivery'),
     'قراءة الطلبيات': orders.length ? orders.map((o) => ({ json: o })) : [{ json: {} }],
   };
@@ -43,6 +43,15 @@ v = run('x', { action: 'cancel_order' });
 check(v.row && v.row['الحالة'] === 'ملغاة', 'cancel');
 v = run('نحب نهدر مع واحد', { action: 'handoff', reason: 'يحب يهدر مع المسؤول', reply: '' });
 check(v.write === 'handoff' && v.row['السبب'], 'handoff');
+// صورة المنتج + إشعار التاجر
+T.Products[0].push('الصورة'); T.Products[1].push('https://example.com/shoe.jpg');
+v = run('ورّيني الصباط', { reply: 'هاو الصباط الرياضي 👇 بـ 4500 دج', action: 'none', show_product: 'صباط رياضي' });
+check(v.image_url === 'https://example.com/shoe.jpg', 'product image ' + v.image_url);
+v = run('x', { action: 'draft_order', order: { product: 'عطر', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
+v = run('واه', { action: 'confirm_order' });
+check(v.notify.includes('🛒') && v.notify.includes('0661223344'), 'notify on confirm: ' + v.notify);
+v = run('واه', { action: 'handoff', reason: 'جملة' });
+check(v.notify.includes('🙋'), 'notify handoff');
 const b = new Function('$', '$input', valCode)((n) => ({ first: () => ({ json: { psid: 'P1', products: [], delivery: [], my_orders: [], now: { date: '', time: '' }, store: {} } }) }), { first: () => ({ json: { error: 'x' } }) })[0].json;
 check(b.reply.includes('ضغط'), 'busy on AI error');
 console.log(`\n${ok} ✅  ${bad} ❌`);

@@ -13,6 +13,9 @@ const SHEET_ID = process.env.SHEET_ID || 'ضع_هنا_معرّف_جدول_الم
 const GS_CRED = { googleSheetsOAuth2Api: { id: 'BC3FY9IcPNZM2TDS', name: 'Google Sheets account' } };
 const OR_CRED = { openRouterApi: { id: 'lpn3k8qKWoivFRiC', name: 'OpenRouter account' } };
 const FB_CRED = process.env.FB_CRED_ID ? { facebookGraphApi: { id: process.env.FB_CRED_ID, name: process.env.FB_CRED_NAME } } : undefined;
+const GEM_CRED = { googlePalmApi: { id: 'nDP8AZsGlxSV52hL', name: 'Google Gemini(PaLM) Api account' } };
+const TG_CRED = { telegramApi: { id: 'Ux98lZ0EkZT6gvo2', name: 'Telegram account' } };
+const TG_CHAT = process.env.TG_CHAT || '';
 const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 };
 
 const doc = { __rl: true, value: `={{ ${CFG}.sheet_id }}`, mode: 'id' };
@@ -70,12 +73,54 @@ add('⚙️ الإعدادات', 'n8n-nodes-base.set', 3.4, [220, 300], {
   assignments: { assignments: [
     { id: id(), name: 'sheet_id', value: SHEET_ID, type: 'string' },
     { id: id(), name: 'timezone', value: 'Africa/Algiers', type: 'string' },
+    { id: id(), name: 'telegram_chat_id', value: TG_CHAT, type: 'string' },
   ] },
 });
 add('⌨️ جاري الكتابة', 'n8n-nodes-base.facebookGraphApi', 1, [440, 300],
   graphSend(`{ ${recipient(CFG + '.psid')}, sender_action: 'typing_on' }`), fb({ onError: 'continueRegularOutput' }));
+
+// ===== الصوت والصور: نفرّغ الصوت ونوصف الصورة بـ Gemini قبل ما يقراهم المساعد =====
+add('3. نوع المحتوى', 'n8n-nodes-base.code', 2, [440, 620], { jsCode: [
+  '// 3. نوع المحتوى: نص، صوت، صورة، ملصق، ولا ملف آخر',
+  `const m = ${CFG};`,
+  "let kind = 'text';",
+  "if (m.att_type === 'audio' && m.att_url) kind = 'audio';",
+  "else if (m.att_type === 'image' && m.att_url) kind = 'image';",
+  "else if (m.att_type === 'sticker') kind = 'sticker';",
+  "else if (m.att_type || !m.text) kind = 'other';",
+  'return [{ json: { ...m, kind } }];',
+].join('\n') });
+add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
+  rules: { values: [switchRule('صوت', 'kind', ['audio']), switchRule('صورة', 'kind', ['image'])] },
+  options: { fallbackOutput: 'extra', renameFallbackOutput: 'نص' },
+});
+const download = { url: '={{ $json.att_url }}', options: { response: { response: { responseFormat: 'file' } }, timeout: 30000 } };
+const gemini = (dl, mime, prompt, maxTok) => ({
+  method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+  authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ($('${dl}').item.binary && $('${dl}').item.binary.data && $('${dl}').item.binary.data.mimeType) || '${mime}', data: $json.b64 } }, { text: '${prompt}' } ] }], generationConfig: { temperature: 0, maxOutputTokens: ${maxTok} } }) }}`,
+  options: { timeout: 40000 },
+});
+const geminiOut = () => ({ assignments: { assignments: [
+  { id: id(), name: 'content', type: 'object', value: "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}" },
+  { id: id(), name: 'error', type: 'string', value: "={{ $json.error ? String($json.error.message || $json.error) : '' }}" },
+] }, options: {} });
+const SOFT = { onError: 'continueRegularOutput' };
+add('⬇️ تحميل الصوت', 'n8n-nodes-base.httpRequest', 4.2, [880, 760], download, SOFT);
+add('🔢 الصوت base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 760], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
+add('Gemini: تفريغ الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1320, 760],
+  gemini('⬇️ تحميل الصوت', 'audio/ogg', 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]', 600),
+  { credentials: GEM_CRED, ...SOFT });
+add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
+add('⬇️ تحميل الصورة', 'n8n-nodes-base.httpRequest', 4.2, [880, 960], download, SOFT);
+add('🔢 الصورة base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 960], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
+add('Gemini: قراءة الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1320, 960],
+  gemini('⬇️ تحميل الصورة', 'image/jpeg', 'الزبون بعث هذه الصورة لمتجر إلكتروني. صف المنتج اللي فيها بالعربية في سطرين: نوعه، لونه، وأي اسم أو ماركة أو سعر مكتوب. إذا كانت لقطة شاشة لمنشور أو إعلان فاكتب أهم ما فيها.', 300),
+  { credentials: GEM_CRED, ...SOFT });
+add('🖼️ قراءة الصورة', 'n8n-nodes-base.set', 3.4, [1540, 960], geminiOut());
+add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: src('msg_text.js') });
 const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة المنتجات', 'Products'], ['قراءة أسعار التوصيل', 'Delivery'], ['قراءة الطلبيات', 'Orders']];
-reads.forEach(([n, t], i) => add(n, 'n8n-nodes-base.googleSheets', 4.5, [660 + i * 220, 300], sheetsRead(t),
+reads.forEach(([n, t], i) => add(n, 'n8n-nodes-base.googleSheets', 4.5, [1980 + i * 220, 620], sheetsRead(t),
   { credentials: GS_CRED, ...RETRY, executeOnce: true, alwaysOutputData: true, onError: 'continueErrorOutput' }));
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 560],
   graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد شوية.' }) }`),
@@ -116,6 +161,24 @@ add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300]
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
   fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 }));
 
+add('صورة المنتج؟', 'n8n-nodes-base.if', 2.2, [3320, 300], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: "={{ $('9. تجهيز الإرسال').first().json.image_url }}", rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('11. إرسال صورة المنتج', 'n8n-nodes-base.facebookGraphApi', 1, [3540, 220],
+  graphSend(`{ ${recipient("$('9. تجهيز الإرسال').first().json.psid")}, messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('9. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }`),
+  fb({ onError: 'continueRegularOutput' }));
+add('إشعار التاجر؟', 'n8n-nodes-base.if', 2.2, [3100, 520], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.notify_text }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🔔 إشعار التاجر (تيليغرام)', 'n8n-nodes-base.telegram', 1.2, [3320, 520], {
+  resource: 'message', operation: 'sendMessage', chatId: '={{ $json.chat_id }}', text: '={{ $json.notify_text }}',
+  additionalFields: { appendAttribution: false },
+}, { credentials: TG_CRED, retryOnFail: true, maxTries: 3, waitBetweenTries: 3000, onError: 'continueRegularOutput' });
+
 const m = (...targets) => targets.map((t) => (t ? [{ node: t, type: 'main', index: 0 }] : []));
 const connections = {
   'Webhook: تحقق فيسبوك (GET)': { main: m('🔑 رمز التحقق') },
@@ -125,7 +188,18 @@ const connections = {
   '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('⚙️ الإعدادات') },
   '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },
-  '⌨️ جاري الكتابة': { main: m('قراءة إعدادات المتجر') },
+  '⌨️ جاري الكتابة': { main: m('3. نوع المحتوى') },
+  '3. نوع المحتوى': { main: m('صوت أم صورة؟') },
+  'صوت أم صورة؟': { main: m('⬇️ تحميل الصوت', '⬇️ تحميل الصورة', '4. نص الرسالة') },
+  '⬇️ تحميل الصوت': { main: m('🔢 الصوت base64') },
+  '🔢 الصوت base64': { main: m('Gemini: تفريغ الصوت') },
+  'Gemini: تفريغ الصوت': { main: m('🎤 تفريغ الصوت') },
+  '🎤 تفريغ الصوت': { main: m('4. نص الرسالة') },
+  '⬇️ تحميل الصورة': { main: m('🔢 الصورة base64') },
+  '🔢 الصورة base64': { main: m('Gemini: قراءة الصورة') },
+  'Gemini: قراءة الصورة': { main: m('🖼️ قراءة الصورة') },
+  '🖼️ قراءة الصورة': { main: m('4. نص الرسالة') },
+  '4. نص الرسالة': { main: m('قراءة إعدادات المتجر') },
   'قراءة إعدادات المتجر': { main: m('قراءة المنتجات', 'رد: عطل تقني') },
   'قراءة المنتجات': { main: m('قراءة أسعار التوصيل', 'رد: عطل تقني') },
   'قراءة أسعار التوصيل': { main: m('قراءة الطلبيات', 'رد: عطل تقني') },
@@ -141,8 +215,18 @@ const connections = {
   '8أ. حفظ الطلبية': { main: m('9. تجهيز الإرسال') },
   'سطر التحويل': { main: m('8ب. تسجيل طلب التواصل') },
   '8ب. تسجيل طلب التواصل': { main: m('9. تجهيز الإرسال') },
-  '9. تجهيز الإرسال': { main: m('10. إرسال الرد') },
+  '9. تجهيز الإرسال': { main: [[{ node: '10. إرسال الرد', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
+  '10. إرسال الرد': { main: m('صورة المنتج؟') },
+  'صورة المنتج؟': { main: m('11. إرسال صورة المنتج') },
+  'إشعار التاجر؟': { main: m('🔔 إشعار التاجر (تيليغرام)') },
 };
+// المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
+const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'ذاكرة المحادثة',
+  '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', '10. إرسال الرد',
+  'صورة المنتج؟', '11. إرسال صورة المنتج', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
+for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
+const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];
+
 const workflow = {
   name: 'بوت المتجر — مسنجر + Google Sheets', nodes, connections, pinData: {},
   settings: { executionOrder: 'v1', callerPolicy: 'workflowsFromSameOwner', saveDataSuccessExecution: 'all', saveDataErrorExecution: 'all', timezone: 'Africa/Algiers' },
