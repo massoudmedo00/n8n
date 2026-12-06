@@ -36,6 +36,34 @@ const nodes = [];
 const add = (name, type, typeVersion, position, parameters, extra = {}) => nodes.push({ parameters, id: id(), name, type, typeVersion, position, ...extra });
 const fb = (extra = {}) => ({ ...(FB_CRED ? { credentials: FB_CRED } : {}), ...extra });
 
+// ===== مدخل مسنجر المستقل (ويبهوك) =====
+const VERIFY_TOKEN = process.env.VERIFY_TOKEN || 'shop_verify_2026';
+add('Webhook: تحقق فيسبوك (GET)', 'n8n-nodes-base.webhook', 2, [-900, -100], { path: 'shop-messenger', responseMode: 'responseNode', options: {} }, { webhookId: id() });
+add('🔑 رمز التحقق', 'n8n-nodes-base.set', 3.4, [-680, -100], {
+  mode: 'manual', includeOtherFields: true, options: {},
+  assignments: { assignments: [{ id: id(), name: 'verify_token', value: VERIFY_TOKEN, type: 'string' }] },
+});
+add('الرمز صحيح؟', 'n8n-nodes-base.if', 2.2, [-460, -100], {
+  conditions: {
+    options: { caseSensitive: true, leftValue: '', typeValidation: 'strict', version: 2 },
+    conditions: [
+      { id: id(), leftValue: "={{ $json.query['hub.mode'] }}", rightValue: 'subscribe', operator: { type: 'string', operation: 'equals' } },
+      { id: id(), leftValue: "={{ $json.query['hub.verify_token'] }}", rightValue: '={{ $json.verify_token }}', operator: { type: 'string', operation: 'equals' } },
+    ],
+    combinator: 'and',
+  },
+  options: {},
+});
+add('رد: hub.challenge', 'n8n-nodes-base.respondToWebhook', 1.1, [-240, -200], { respondWith: 'text', responseBody: "={{ $json.query['hub.challenge'] }}", options: { responseCode: 200 } });
+add('رد: رمز خاطئ (403)', 'n8n-nodes-base.respondToWebhook', 1.1, [-240, 0], { respondWith: 'text', responseBody: 'Forbidden', options: { responseCode: 403 } });
+add('Webhook: رسائل مسنجر (POST)', 'n8n-nodes-base.webhook', 2, [-900, 160], { httpMethod: 'POST', path: 'shop-messenger', options: {} }, { webhookId: id() });
+add('1. فرز الرسائل', 'n8n-nodes-base.code', 2, [-680, 160], { jsCode: fs.readFileSync(path.join(__dirname, 'src/split_messages.js'), 'utf8') });
+add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [-460, 160], {
+  source: 'database', workflowId: { __rl: true, value: '={{ $workflow.id }}', mode: 'id' },
+  workflowInputs: { mappingMode: 'defineBelow', value: {}, matchingColumns: [], schema: [], attemptToConvertTypes: false, convertFieldsToString: true },
+  mode: 'each', options: { waitForSubWorkflow: false },
+});
+
 add('رسالة واحدة', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, [0, 300], { inputSource: 'passthrough' });
 add('⚙️ الإعدادات', 'n8n-nodes-base.set', 3.4, [220, 300], {
   mode: 'manual', includeOtherFields: true, options: {},
@@ -90,6 +118,11 @@ add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300]
 
 const m = (...targets) => targets.map((t) => (t ? [{ node: t, type: 'main', index: 0 }] : []));
 const connections = {
+  'Webhook: تحقق فيسبوك (GET)': { main: m('🔑 رمز التحقق') },
+  '🔑 رمز التحقق': { main: m('الرمز صحيح؟') },
+  'الرمز صحيح؟': { main: m('رد: hub.challenge', 'رد: رمز خاطئ (403)') },
+  'Webhook: رسائل مسنجر (POST)': { main: m('1. فرز الرسائل') },
+  '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('⚙️ الإعدادات') },
   '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },
   '⌨️ جاري الكتابة': { main: m('قراءة إعدادات المتجر') },

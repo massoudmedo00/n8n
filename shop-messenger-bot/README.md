@@ -7,7 +7,9 @@
 2. أسعار التوصيل في ورقة Delivery **أمثلة** — بدّلها بأسعار شركة التوصيل تاعك.
 3. `SHEET_ID=<المعرّف> node build.js` ← يخرج `workflow.json`، استوردو في n8n.
 4. في 3 عقد فيسبوك اختار credential تاع توكن الصفحة.
-5. في وركفلو العيادة، عقدة «1. فرز الرسائل»: زيد `'<page_id>': '<shop workflow id>'` في `CLINICS`.
+5. ربط مسنجر، طريقة وحدة من جوج:
+   - **مستقل (تطبيق Meta خاص بالمتجر):** Callback URL = `https://<n8n>/webhook/shop-messenger` و Verify token = `shop_verify_2026` (تبدّلو في عقدة 🔑 رمز التحقق، ولا `VERIFY_TOKEN=... node build.js`).
+   - **مع بوت العيادة (نفس تطبيق Meta):** في وركفلو العيادة، عقدة «1. فرز الرسائل»: زيد `'<page_id>': '<shop workflow id>'` في `CLINICS`.
 
 ## الاختبار
 `node test/run.js` يجرب منطق الطلبية بلا n8n (مسودة ← تعديل ← تأكيد ← إلغاء ← تحويل).
