@@ -84,7 +84,11 @@ if (action === 'draft_order') {
 
 if (action === 'confirm_order') {
   const p = ctx.pending;
-  if (!p) return ask(reply || 'ما عندكش طلبية تنتظر التأكيد. واش تحب تطلب؟');
+  if (!p) {
+    const done = [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);
+    if (done) return ask(`طلبيتك ${done.id} راهي مؤكدة ✅ توصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'} إن شاء الله. حاجة أخرى نقدر نعاونك فيها؟`);
+    return ask(reply || 'ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟');
+  }
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };
   out.reply = `✅ تم تأكيد الطلبية رقم ${p.id}\nتوصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'}. يعطيك الصحة 🙏`;

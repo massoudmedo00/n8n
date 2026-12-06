@@ -159,7 +159,7 @@ add('8ب. تسجيل طلب التواصل', 'n8n-nodes-base.googleSheets', 4.5,
 add('9. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [2880, 300], { jsCode: src('send_prep.js') });
 add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
-  fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000 }));
+  fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: 'continueRegularOutput' }));
 
 add('صورة المنتج؟', 'n8n-nodes-base.if', 2.2, [3320, 300], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
