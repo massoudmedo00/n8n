@@ -152,6 +152,8 @@ async function mixed() {
   beh[P(12)] = ({ text }) => J({ reply: text.startsWith('🎤') ? 'أكيد، عندنا غدوة على 08:00 ولا 08:30؟' : '?' });
   beh[P(14)] = ({ system }) => { const s = slotsFrom(system)[4]; return J({ reply: 'تم تأكيد موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'رضا بن علي', patient_phone: '08050807020' }); };
   beh[P(15)] = () => J({ reply: 'ما كاش مشكل، موعدك مقبوض نهار الأربعاء على 10:00 🙏', action: 'none' });
+  beh[P(16)] = () => J({ reply: 'ن\nأكدلك يوم الخميس؟ الجمعة رانا\n مغلوقين', action: 'none' });
+  beh[P(17)] = ({ system }) => J({ reply: system.includes('بالفرنسية') ? 'Bonjour ! Oui, la consultation est à 2000 DA.' : 'الكشف بـ 2000 دج', action: 'none' });
 
   await Promise.all([
     env.engine.runAndWait(entries(ev.text(P(1), 'نعم ألغيه', 'm1'))),
@@ -168,6 +170,8 @@ async function mixed() {
     env.engine.runAndWait(entries(ev.att(P(12), 'audio', 'https://cdn.fb/voice-book.mp4', 'm12'))),
     env.engine.runAndWait(entries(ev.text(P(14), 'واه أكد', 'm14'))),
     env.engine.runAndWait(entries(ev.text(P(15), 'خليك مرتاح', 'm15'))),
+    env.engine.runAndWait(entries(ev.text(P(16), 'نهار الجمعة؟', 'm16'))),
+    env.engine.runAndWait(entries(ev.text(P(17), 'Bonjour, combien coûte la consultation svp ?', 'm17'))),
     env.engine.runAndWait(entries(ev.echo(P(13), 'رد البوت'), ev.echo2(P(13), 'echo'), ev.delivery(P(13)))),
   ]);
   ok(env.engine.errors.length === 0, 'كل التنفيذات انتهت بدون انهيار');
@@ -190,10 +194,12 @@ async function mixed() {
   ok(env.inputs[P(8)][0] === '👍' && T(P(8))[0] === 'العفو 😊', 'ملصق 👍 يُفهم كإعجاب');
   ok(T(P(9))[0] === 'من فضلك اكتب لي طلبك', 'فيديو أو ملف غير مدعوم: يطلب الكتابة');
   ok(T(P(10))[0] === 'من فضلك أعد إرسال الرسالة', 'صوت تعذّر تحميله: يطلب إعادته بدون انهيار');
-  ok(T(P(11))[0].startsWith('سمحلي، هذا الوقت ماشي فارغ'), 'رفض وقت مخترع (03:00)');
+  ok(T(P(11))[0].startsWith('سمحلي، هذا الوقت ماشي فارغ') && (T(P(11))[0].match(/\n• /g) || []).length >= 2, 'رفض وقت مخترع (03:00) + قائمة أوقات فارغة كل وقت في سطر');
   ok(T(P(12))[0].includes('08:00'), '🎤 طلب حجز بالصوت يُفهم');
   ok(T(P(14))[0].includes('08050807020 ماشي صحيح') && !active(env.sheets).some((a) => a['معرف_المحادثة'] === P(14)), 'رقم هاتف غالط (11 رقم): ما يحجزش ويقولو الرقم اللي سمعو');
   ok(T(P(15))[0].startsWith('سمحلي 🙏 الموعد مازال ما تسجّلش') && !T(P(15))[0].includes('مقبوض'), 'حماية: ما يقولش "موعدك مقبوض" إذا ماكانش موعد مسجل');
+  ok(T(P(16))[0] === 'نأكدلك يوم الخميس؟ الجمعة رانا مغلوقين', 'سطر جديد وسط الكلمة/الجملة من Gemini يتصلّح');
+  ok(T(P(17))[0].startsWith('Bonjour') , '🇫🇷 المريض اللي يكتب بالفرنسية: السياق يطلب الرد بالفرنسية');
   ok(env.sent.filter((s) => JSON.parse(s.params.recipient).id === P(13) || JSON.parse(s.params.recipient).id === PAGE).length === 0, 'رسائل echo والإشعارات (delivered) تُتجاهل: البوت لا يرد على نفسه');
   ok(!env.sent.some((s) => /undefined|null|\[object/.test(s.params.message || '')), 'لا توجد رسائل فيها undefined أو null');
   ok(!(env.systems[P(5)] || '').includes('كريم') && !(env.systems[P(5)] || '').includes('BOLD'), 'المساعد لا يرى بيانات المرضى الآخرين');

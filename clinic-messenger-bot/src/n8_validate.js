@@ -19,11 +19,18 @@ if (!inp.error) {
   }
 }
 
+// Gemini يدخّل أحياناً سطر جديد وسط الكلمة/الساعة → نصلّحو (غير على نص النموذج)
+function fixNL(t) {
+  return String(t || '')
+    .replace(/(\d)\s*\n\s*:(\d)/g, '$1:$2')
+    .replace(/(^|\s)([\u0600-\u06FF])\n(?=[\u0600-\u06FF])/g, '$1$2')
+    .replace(/([^\n.!?؟:،,\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF])[ \t]*\n[ \t]*(?=\S)/g, '$1 ');
+}
 let out;
 if (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.trim()) {
   out = {
     action: ['none', 'book', 'cancel', 'reschedule', 'handoff'].includes(ai.action) ? ai.action : 'none',
-    reply: ai.reply.trim().slice(0, 1900),
+    reply: fixNL(ai.reply).trim().slice(0, 1900),
     date: normDate(ai.date), time: normTime(ai.time),
     patient_name: cleanText(ai.patient_name, 60),
     patient_phone: normPhone(ai.patient_phone),
@@ -46,10 +53,12 @@ if ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking
 const freeSet = new Set();
 (ctx.free_slots || []).forEach((d) => d.times.forEach((t) => freeSet.add(d.date + ' ' + t)));
 const suggest = firstSlots(ctx.free_slots || [], 4);
-const suggestTxt = suggest.length ? 'الأوقات الفارغة القريبة:\n' + suggest.map((s) => '• ' + s).join('\n') : 'ماكانش أوقات فارغة دُرك.';
+const suggestTxt = suggest.length ? (ctx.lang === 'fr' ? 'Créneaux libres :\n' : 'الأوقات الفارغة القريبة:\n') + suggest.map((s) => '• ' + s).join('\n') : 'ماكانش أوقات فارغة دُرك.';
 const findMine = (id) => (ctx.patient_appts || []).find((a) => a.id === id);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
 const deny = (reply) => ({ action: 'none', reply });
+const FR = ctx.lang === 'fr';
+
 
 if (out.action === 'book' || out.action === 'reschedule') {
   const old = out.action === 'reschedule' ? findMine(out.old_booking_id) : null;
@@ -58,13 +67,15 @@ if (out.action === 'book' || out.action === 'reschedule') {
   out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');
   out.service = out.service || (old && old.service) || '';
   if (out.action === 'reschedule' && !old) {
-    out = deny('ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تبدّل؟');
+    out = deny((FR ? "Je n'ai pas trouvé ce rendez-vous. Lequel voulez-vous changer ?" : 'ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تبدّل؟'));
   } else if (!freeSet.has(out.date + ' ' + out.time)) {
-    out = deny('سمحلي، هذا الوقت ماشي فارغ. ' + suggestTxt + '\nواش من وقت يناسبك؟');
+    out = deny((FR ? 'Désolé, ce créneau n\'est pas disponible. ' + suggestTxt + '\nQuel horaire vous convient ?' : 'سمحلي، هذا الوقت ماشي فارغ. ' + suggestTxt + '\nواش من وقت يناسبك؟'));
   } else if (cleanText(out.patient_name, 60).length < 2) {
-    out = deny('عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏');
+    out = deny((FR ? 'Donnez-moi le nom et prénom du patient pour enregistrer le rendez-vous 🙏' : 'عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏'));
   } else if (!validPhone(out.patient_phone)) {
-    out = deny(heardPhone
+    out = deny(FR
+      ? `Le numéro ${heardPhone || ''} n'est pas valide 🙏 Il faut 10 chiffres commençant par 05, 06 ou 07.`.replace('  ', ' ')
+      : heardPhone
       ? `الرقم ${heardPhone} ماشي صحيح 🙏 لازم 10 أرقام ويبدا بـ 05 ولا 06 ولا 07.${ctx.voice_in ? ' اكتبهولي بالكتابة باش ما نغلطش فيه.' : ' عاود ابعثهولي.'}`
       : 'عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');
   } else {
@@ -93,7 +104,7 @@ if (out.action === 'book' || out.action === 'reschedule') {
 // حماية: النموذج ما يقولش "تأكد موعدك" إذا ما تسجل والو (الذاكرة ساعات تغلّطو)
 const CLAIM = /(تم|تمّ)\s*(تأكيد|تسجيل|الحجز)|موعدك\s*(مقبوض|محجوز|مؤكد|مأكد|مسجل|مسجّل|تأكد|تسجّل|تسجل)|(حجزتلك|سجلتلك|سجّلتلك|أكدتلك|اكدتلك)/;
 if (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {
-  out.reply = 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;
+  out.reply = FR ? 'Désolé 🙏 le rendez-vous n\'est pas encore enregistré. Il me faut : nom et prénom, numéro de téléphone (10 chiffres), le jour et l\'heure. ' + suggestTxt : 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;
 }
 // الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)
 const GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);
@@ -106,7 +117,9 @@ if (onlyGreeting && out.action === 'none') {
   const next = (ctx.patient_appts || [])[0];
   const files = ctx.patient_files || [];
   const nm = files.length === 1 ? ' ' + cleanText(files[0].name, 30).split(' ')[0] : '';
-  out.reply = next
+  out.reply = (FR || hello === 'Bonjour')
+    ? (next ? `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\nVous avez un rendez-vous le ${next.date} à ${next.time}. Voulez-vous le modifier ou l'annuler ?` : `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\nVous voulez prendre un rendez-vous, ou une information sur les prix et horaires ?`)
+    : next
     ? `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\nعندك موعد ${dayName(next.date)} ${next.date} على ${next.time}. حاب تبدّلو، تلغيه، ولا حاجة أخرى؟`
     : `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\nواش حاب: نحجزلك موعد، ولا تسقسي على الأسعار والأوقات؟`;
   out.image = '';

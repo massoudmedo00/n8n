@@ -64,6 +64,14 @@ else L.push('- لا يوجد (مريض جديد)');
 L.push('إذا كان عنده ملف واحد فاستعمل اسمه وهاتفه مباشرة واسأله فقط هل الموعد له. إذا كانت عدة ملفات اسأله لمن الموعد.');
 L.push('', `الاسم المسجل سابقاً: ${cleanText(knownName, 60) || 'لا يوجد'}`);
 L.push(`رقم الهاتف المسجل سابقاً: ${knownPhone || 'لا يوجد'}`);
+// لغة الرسالة: نحددوها بالكود باش النموذج ما يغلطش
+const ut = String(m.user_text || '').toLowerCase();
+const FR = /\b(je|j'|vous|bonjour|bonsoir|merci|rendez|rdv|voudrais|veux|pour|mon|ma|mes|fils|fille|demain|matin|apr[eè]s|c'est|est-ce|combien|prix|consultation|docteur|oui|non|svp|s'il)\b/g;
+const frHits = (ut.match(FR) || []).length;
+const lang = !/[\u0600-\u06FF]/.test(ut) && frHits >= 2 ? 'fr' : 'ar';
+L.push('', lang === 'fr'
+  ? 'لغة الرد: الشخص كتب بالفرنسية ← اكتب reply بالفرنسية البسيطة كامل (Bonjour, rendez-vous, samedi à 9h...).'
+  : 'لغة الرد: الدارجة الجزائرية بالحروف العربية.');
 
 return [{
   json: {
@@ -76,6 +84,7 @@ return [{
     patient_appts: upcoming,
     known_name: knownName,
     known_phone: knownPhone,
+    lang,
     patient_files: myFiles.map((f) => ({ id: str(f['رقم_الملف']), name: str(f['الاسم']), phone: normPhone(f['الهاتف']), created: str(f['تاريخ_الإنشاء']), count: Number(f['عدد_المواعيد']) || 0 })),
   },
 }];
