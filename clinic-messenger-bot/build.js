@@ -143,7 +143,7 @@ add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1320, 400], { jsCode: w
 add('5أ. قراءة معلومات العيادة', 'n8n-nodes-base.googleSheets', 4.5, [1540, 400], sheetsRead('Clinic'), { ...RETRY, alwaysOutputData: true, onError: 'continueErrorOutput' });
 add('5ب. قراءة المواعيد', 'n8n-nodes-base.googleSheets', 4.5, [1760, 400], sheetsRead('Appointments'), { ...RETRY, alwaysOutputData: true, executeOnce: true, onError: 'continueErrorOutput' });
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1760, 640],
-  graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'عذراً 🙏 عندنا مشكل تقني مؤقت. من فضلك أعد إرسال رسالتك بعد قليل، أو اتصل بالعيادة مباشرة.' }) }`),
+  graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد دقيقة ولا عيّط للعيادة.' }) }`),
   { executeOnce: true, onError: 'continueRegularOutput' });
 add('5ج. قراءة ملفات المرضى', 'n8n-nodes-base.googleSheets', 4.5, [1870, 560], sheetsRead('Patients'),
   { ...RETRY, maxTries: 2, alwaysOutputData: true, executeOnce: true, onError: 'continueRegularOutput' });
@@ -189,6 +189,24 @@ add('9ج. تحديث حالة المواعيد', 'n8n-nodes-base.googleSheets', 
 add('9د. تسجيل طلب التواصل', 'n8n-nodes-base.googleSheets', 4.5, [2880, 640], sheetsAppend('Handoffs'),
   { ...RETRY, onError: 'continueRegularOutput' });
 
+// حدّ Google Sheets (60 قراءة/دقيقة): عقد الكتابة مع onError=continue ما تعاودش المحاولة وحدها
+// (العقدة تمسك الخطأ وترجعو كبيانات). لهذا: حلقة صريحة = إذا جا خطأ حدّ → نستناو 20 ثانية ونعاودو (3 مرات).
+const QUOTA_RE = '/too many requests|quota|rate.?limit|\\b429\\b/i';
+const retryLoops = {};
+function quotaRetry(writeNode, label, refeedCode, nextNode, [x, y]) {
+  const chk = `⏳ ${label}: خطأ حدّ؟`, iff = `⏳ ${label}: نعاود؟`, wait = `⏳ ${label}: نستناو 20 ثانية`, refeed = `⏳ ${label}: نفس البيانات`;
+  add(chk, 'n8n-nodes-base.code', 2, [x, y + 140], {
+    jsCode: `const quota = $input.all().some((i) => ${QUOTA_RE}.test(String((i.json && i.json.error) || '')));\nreturn [{ json: { retry: quota } }];`,
+  });
+  add(iff, 'n8n-nodes-base.if', 2.2, [x + 180, y + 140], ifNode('={{ $json.retry && $runIndex < 3 }}', { type: 'boolean', operation: 'true', singleValue: true }));
+  add(wait, 'n8n-nodes-base.wait', 1.1, [x + 360, y + 260], { amount: 20, unit: 'seconds' });
+  add(refeed, 'n8n-nodes-base.code', 2, [x + 540, y + 260], { jsCode: refeedCode });
+  retryLoops[writeNode] = () => ({ [writeNode]: m(chk), [chk]: m(iff), [iff]: m(wait, nextNode), [wait]: m(refeed), [refeed]: m(writeNode) });
+}
+quotaRetry('9أ. تسجيل الموعد', 'تسجيل', "return [{ json: $('8. التحقق من الرد').first().json }];", '9ب. إعادة قراءة المواعيد', [2880, 160]);
+quotaRetry('9ج. تحديث حالة المواعيد', 'تعديل', "return $('تجهيز التعديلات').all().map((i) => ({ json: i.json }));", '11. تجهيز الإرسال', [3980, 320]);
+quotaRetry('9د. تسجيل طلب التواصل', 'تواصل', "return [{ json: $('8. التحقق من الرد').first().json }];", '11. تجهيز الإرسال', [2880, 640]);
+
 // ملف المريض: يُنشأ أو يُحدَّث في الخلفية بعد تأكيد الحجز فقط
 add('تجهيز ملف المريض', 'n8n-nodes-base.code', 2, [3540, -40], { jsCode: src('n_patient_file.js') });
 add('9هـ. حفظ ملف المريض', 'n8n-nodes-base.googleSheets', 4.5, [3760, -40], {
@@ -196,6 +214,7 @@ add('9هـ. حفظ ملف المريض', 'n8n-nodes-base.googleSheets', 4.5, [37
   columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['رقم_الملف'], schema: [] },
   options: { cellFormat: 'RAW', handlingExtraData: 'ignoreIt' },
 }, { ...RETRY, maxTries: 3, onError: 'continueRegularOutput' });
+quotaRetry('9هـ. حفظ ملف المريض', 'ملف', "return $('تجهيز ملف المريض').all().map((i) => ({ json: i.json }));", null, [3760, -40]);
 add('11. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [4200, 400], { jsCode: src('n11_send_prep.js') }, { executeOnce: true });
 add('12أ. إرسال النص', 'n8n-nodes-base.facebookGraphApi', 1, [4420, 400],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
@@ -253,14 +272,11 @@ const connections = {
   '7. المساعد الذكي': { main: m('8. التحقق من الرد', '8. التحقق من الرد') },
   '8. التحقق من الرد': { main: m('9. نوع الإجراء') },
   '9. نوع الإجراء': { main: m('9أ. تسجيل الموعد', 'تجهيز التعديلات', '9د. تسجيل طلب التواصل', '11. تجهيز الإرسال') },
-  '9أ. تسجيل الموعد': { main: m('9ب. إعادة قراءة المواعيد') },
   '9ب. إعادة قراءة المواعيد': { main: m('10. فحص التعارض') },
   '10. فحص التعارض': { main: [[{ node: 'تعديلات مطلوبة؟', type: 'main', index: 0 }, { node: 'تجهيز ملف المريض', type: 'main', index: 0 }]] },
   'تجهيز ملف المريض': { main: m('9هـ. حفظ ملف المريض') },
   'تعديلات مطلوبة؟': { main: m('تجهيز التعديلات', '11. تجهيز الإرسال') },
   'تجهيز التعديلات': { main: m('9ج. تحديث حالة المواعيد') },
-  '9ج. تحديث حالة المواعيد': { main: m('11. تجهيز الإرسال') },
-  '9د. تسجيل طلب التواصل': { main: m('11. تجهيز الإرسال') },
   '11. تجهيز الإرسال': { main: m('12أ. إرسال النص') },
   '12أ. إرسال النص': { main: m('صورة؟') },
   'صورة؟': { main: m('12ب. إرسال الصورة', 'رد صوتي؟') },
@@ -270,6 +286,8 @@ const connections = {
   '13ب. تجهيز ملف الصوت': { main: m('13ج. ملف WAV') },
   '13ج. ملف WAV': { main: m('13د. إرسال الصوت') },
 };
+
+Object.values(retryLoops).forEach((c) => Object.entries(c()).forEach(([k, v]) => { connections[k] = { main: v }; }));
 
 const workflow = {
   name: 'بوت العيادة — مسنجر + Google Sheets',

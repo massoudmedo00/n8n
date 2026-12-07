@@ -17,7 +17,7 @@ function makeDollar(runData) {
 function evalExpr(value, ctx) {
   if (typeof value !== 'string' || !value.startsWith('=')) return value;
   const tpl = value.slice(1);
-  const run = (code) => new Function('$json', '$', '$workflow', `return (${code});`)(ctx.$json, ctx.$, ctx.$workflow);
+  const run = (code) => new Function('$json', '$', '$workflow', '$runIndex', `return (${code});`)(ctx.$json, ctx.$, ctx.$workflow, ctx.$runIndex || 0);
   const whole = /^\s*\{\{([\s\S]*)\}\}\s*$/.exec(tpl);
   if (whole && !whole[1].includes('}}')) return run(whole[1]);
   return tpl.replace(/\{\{([\s\S]*?)\}\}/g, (_, code) => { const v = run(code); return typeof v === 'object' ? JSON.stringify(v) : String(v); });
@@ -86,7 +86,12 @@ class Engine {
     const node = this.byName[name];
     if (!node) throw new Error('missing node ' + name);
     let items = node.executeOnce ? inputItems.slice(0, 1) : inputItems;
-    const tries = node.retryOnFail ? node.maxTries || 3 : 1;
+    // مثل n8n الحقيقي: عقدة Google Sheets للكتابة مع onError=continue تمسك الخطأ بروحها → إعادة المحاولة ما تخدمش
+    const sheetsWriteCaught = node.type === 'n8n-nodes-base.googleSheets' && node.parameters.operation !== 'read' && String(node.onError || '').startsWith('continue');
+    const tries = node.retryOnFail && !sheetsWriteCaught ? node.maxTries || 3 : 1;
+    const runs = (runData.__runs ||= {});
+    this.curRunIndex = runs[name] || 0;
+    runs[name] = this.curRunIndex + 1;
     let out; let outIndex = 0;
     for (let attempt = 1; ; attempt++) {
       try { ({ out, outIndex } = await this.execType(node, items, runData)); break; } catch (err) {
@@ -101,7 +106,7 @@ class Engine {
     runData[name] = out;
     await this.next(name, outIndex, runData);
   }
-  ctxFor(item, runData) { return { $json: item.json, $: makeDollar(runData), $workflow: { id: 'WF_SELF' } }; }
+  ctxFor(item, runData) { return { $json: item.json, $: makeDollar(runData), $workflow: { id: 'WF_SELF' }, $runIndex: (runData.__runs && this.curRunIndex) || 0 }; }
   async perItem(items, runData, fn) {
     const out = [];
     for (const it of items) out.push(...[].concat(await fn(this.ctxFor(it, runData), it)));
@@ -113,6 +118,7 @@ class Engine {
     const one = (json, binary) => ({ json, ...(binary ? { binary } : {}) });
     switch (node.type) {
       case 'n8n-nodes-base.executeWorkflowTrigger': return { out: items, outIndex: 0 };
+      case 'n8n-nodes-base.wait': { await sleep((p.amount || 1) * 10); return { out: items, outIndex: 0 }; }
       case 'n8n-nodes-base.crypto': {
         if (p.action !== 'hmac' || p.type !== 'SHA256' || !p.binaryData || p.encoding !== 'hex') throw new Error('crypto config');
         const out = items.map((it) => {

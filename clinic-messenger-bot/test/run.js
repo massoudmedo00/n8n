@@ -114,7 +114,7 @@ async function race() {
   let consistent = true; let won = 0; let lost = 0;
   for (let i = 1; i <= 15; i++) {
     const t = env.texts(psidOf(i)); const has = active(env.sheets).some((a) => a['معرف_المحادثة'] === psidOf(i));
-    const booked = t.length === 1 && t[0].startsWith('تم حجز'); const conflict = t.length === 1 && t[0].includes('حجزه مريض آخر');
+    const booked = t.length === 1 && t[0].startsWith('تم حجز'); const conflict = t.length === 1 && t[0].includes('حجزو مريض آخر');
     won += booked; lost += conflict;
     if (!(has ? booked : conflict)) { consistent = false; console.log('     ❗', psidOf(i), t, has); }
   }
@@ -246,13 +246,13 @@ async function faults() {
     env.engine.errors.forEach((e) => console.log('     crash:', e.message));
     // حجز مزدوج مسموح فقط إذا فشل Google Sheets في تعديل الحالة 5 مرات، وأحد المريضين وُعد بمكالمة من الموظف
     const unsureSet = new Set();
-    for (let i = 1; i <= 15; i++) if (env.texts(psidOf(i)).some((t) => t.includes('لم نتمكن من التأكد'))) unsureSet.add(psidOf(i));
+    for (let i = 1; i <= 15; i++) if (env.texts(psidOf(i)).some((t) => t.includes('ما قدرتش نتأكد'))) unsureSet.add(psidOf(i));
     const bySlot = {};
     for (const a of active(env.sheets)) (bySlot[a['التاريخ'] + a['الساعة']] ||= []).push(a['معرف_المحادثة']);
     for (const ps of Object.values(bySlot)) if (ps.length > 1 && ps.slice(1).some((p) => !unsureSet.has(p))) { allOk = false; console.log('     double booking!', ps); }
     for (let i = 1; i <= 15; i++) {
       const t = env.texts(psidOf(i)); const has = active(env.sheets).some((a) => a['معرف_المحادثة'] === psidOf(i));
-      const told = t.length === 1 && t[0].startsWith('تم حجز'); const u = t.length === 1 && t[0].includes('لم نتمكن من التأكد');
+      const told = t.length === 1 && t[0].startsWith('تم حجز'); const u = t.length === 1 && t[0].includes('ما قدرتش نتأكد');
       unsure += u;
       if (t.length !== 1 || (told && !has) || (has && !told && !u)) { allOk = false; console.log('     ❗', psidOf(i), t, has); }
     }

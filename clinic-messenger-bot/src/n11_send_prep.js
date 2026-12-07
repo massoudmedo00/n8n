@@ -8,10 +8,11 @@ let text = String(conflict ? conflict.final_reply : v.reply);
 // إذا فشل تحديث حالة موعد في الجدول (بعد كل المحاولات)، لا نرسل للمريض شيئاً غير صحيح
 const upd = $('9ج. تحديث حالة المواعيد');
 const updFailed = upd.isExecuted && upd.all().some((i) => i.json && i.json.error);
+const FR = m.lang === 'fr';
 if (updFailed) {
-  if (v.action === 'cancel') text = 'عذراً 🙏 بسبب مشكل تقني لم نتمكن من إلغاء موعدك الآن. حاول مرة أخرى بعد قليل، أو اتصل بالعيادة.';
-  else if (conflict && conflict.outcome === 'conflict') text = 'عذراً 🙏 بسبب مشكل تقني لم نتمكن من التأكد من موعدك. سيتواصل معك موظف العيادة للتأكيد.';
-  else if (v.action === 'reschedule') text += '\n(ملاحظة: لم نتمكن من إلغاء موعدك القديم تلقائياً، سيتواصل معك موظف العيادة.)';
+  if (v.action === 'cancel') text = FR ? 'Désolé 🙏 un souci technique m\'empêche d\'annuler maintenant. Réessayez dans une minute ou appelez la clinique.' : 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نلغي موعدك دُرك. عاود بعد دقيقة ولا عيّط للعيادة.';
+  else if (conflict && conflict.outcome === 'conflict') text = FR ? 'Désolé 🙏 un souci technique m\'empêche de vérifier votre rendez-vous. La clinique vous appellera pour confirmer.' : 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نتأكد من تسجيل موعدك. العيادة تعيطلك باش تأكدلك.';
+  else if (v.action === 'reschedule') text += FR ? '\n(Je n\'ai pas pu annuler l\'ancien rendez-vous, la clinique vous appellera.)' : '\n(ملاحظة: ما قدرتش نلغي موعدك القديم وحدي، العيادة تعيطلك.)';
 }
 const voiceOn = ['true', 'yes', 'نعم', '1'].includes(String(m.voice_replies || '').trim().toLowerCase());
 return [{
