@@ -65,6 +65,16 @@ if (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.tri
   out = { action: 'none', reply: BUSY };
 }
 
+// حماية: النموذج ما يقولش "تلغى موعدك" والموعد مازال مسجّل (الذاكرة تحفظ كلام النموذج حتى كي يفشل الإلغاء)
+const CANCEL_CLAIM = /(تم|تمّ)\s*(ال)?إلغاء|(ألغيت|لغيت|ألغيتلك|لغيتلك|ألغيناه|لغيناه)|(موعدك|الموعد)\s*(ملغى|ملغي|تلغى|تلغا|راه ملغي)|\bannul(é|ée|és|ées)(?![a-z])/i;
+// المريض أكّد الإلغاء ("نعم" / "Oui, annulez-le") والنموذج يحسب روحو لغاه من قبل (من الذاكرة) → نلغيو بصح، وإلا يدور في حلقة
+const userT = cleanText(ctx.user_text, 200).toLowerCase().trim();
+const YES = /^(نعم|ايه|إيه|ايوه|واه|أوه|اوه|صح|أكيد|اكيد|oui|ouais|wah|wih|ih|iyeh|ok|okay|d'accord|yes)(?![\p{L}])|ألغي|الغي|لغي|نلغي|annul/u;
+if (out.action === 'none' && CANCEL_CLAIM.test(out.reply || '') && (ctx.patient_appts || []).length === 1 && YES.test(userT)) {
+  out.action = 'cancel';
+  out.old_booking_id = ctx.patient_appts[0].id;
+  out.reply = ctx.lang === 'fr' ? 'C\'est fait ✅ votre rendez-vous est annulé.' : 'تم إلغاء موعدك ✅';
+}
 // إذا عنده موعد واحد فقط ولم يحدد رقم الحجز للإلغاء/التغيير، فهو المقصود
 if ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking_id && (ctx.patient_appts || []).length === 1) {
   out.old_booking_id = ctx.patient_appts[0].id;
@@ -126,8 +136,6 @@ const CLAIM = /(تم|تمّ)\s*(تأكيد|تسجيل|الحجز)|موعدك\s*(
 if (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {
   out.reply = FR ? 'Désolé 🙏 le rendez-vous n\'est pas encore enregistré. Il me faut : nom et prénom, numéro de téléphone (10 chiffres), le jour et l\'heure. ' + suggestTxt : 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;
 }
-// حماية: النموذج ما يقولش "تلغى موعدك" والموعد مازال مسجّل (الذاكرة تحفظ كلام النموذج حتى كي يفشل الإلغاء)
-const CANCEL_CLAIM = /(تم|تمّ)\s*(ال)?إلغاء|(ألغيت|لغيت|ألغيتلك|لغيتلك|ألغيناه|لغيناه)|(موعدك|الموعد)\s*(ملغى|ملغي|تلغى|تلغا|راه ملغي)|\bannul(é|ée|és|ées)(?![a-z])/i;
 const upAppts = ctx.patient_appts || [];
 if (out.action === 'none' && upAppts.length && CANCEL_CLAIM.test(out.reply || '')) {
   const hit = upAppts.find((a) => out.reply.includes(a.time) || out.reply.includes(a.date)) || (upAppts.length === 1 ? upAppts[0] : null);

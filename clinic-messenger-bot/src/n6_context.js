@@ -71,7 +71,7 @@ L.push('', `الاسم المسجل سابقاً: ${cleanText(knownName, 60) || 
 L.push(`رقم الهاتف المسجل سابقاً: ${knownPhone || 'لا يوجد'}`);
 // لغة الرسالة: نحددوها بالكود باش النموذج ما يغلطش
 const ut = String(m.user_text || '').toLowerCase();
-const FR = /\b(je|j'|vous|bonjour|bonsoir|merci|rendez|rdv|voudrais|veux|pour|mon|ma|mes|fils|fille|demain|matin|apr[eè]s|c'est|est-ce|combien|prix|consultation|docteur|oui|non|svp|s'il)\b/g;
+const FR = /\b(je|j'|vous|bonjour|bonsoir|merci|rendez|rdv|voudrais|veux|pour|mon|ma|mes|fils|fille|demain|matin|apr[eè]s|c'est|est-ce|combien|prix|consultation|docteur|oui|non|svp|s'il|annul\w*|annuler)\b/g;
 const frHits = (ut.match(FR) || []).length;
 const lang = !/[\u0600-\u06FF]/.test(ut) && frHits >= 2 ? 'fr' : 'ar';
 L.push('', lang === 'fr'

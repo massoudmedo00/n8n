@@ -151,6 +151,7 @@ async function mixed() {
   env.sheets.tabs.Appointments.push(['BOLD1', sl[20].date, sl[20].time, 'كريم', '0550000001', 'كشف عام', 'مؤكد', '', '', 'مسنجر', P(1)]);
   env.sheets.tabs.Appointments.push(['BOLD2', sl[21].date, sl[21].time, 'سارة', '0550000002', 'كشف أطفال', 'مؤكد', '', '', 'هاتف', P(77)]);
   env.sheets.tabs.Appointments.push(['BOLD18', sl[22].date, sl[22].time, 'Yanis', '0661234567', 'كشف أطفال', 'مؤكد', '', '', 'مسنجر', P(18)]);
+  env.sheets.tabs.Appointments.push(['BOLD21', sl[23].date, sl[23].time, 'Lina', '0661234568', 'كشف عام', 'مؤكد', '', '', 'مسنجر', P(21)]);
 
   beh[P(1)] = ({ system }) => J({ reply: 'تم إلغاء موعدك ✅', action: 'cancel', booking_id: myIds(system)[0] });
   beh[P(2)] = () => J({ reply: 'تم الإلغاء ✅', action: 'cancel', booking_id: 'BOLD2' }); // موعد شخص آخر
@@ -167,6 +168,7 @@ async function mixed() {
   beh[P(14)] = ({ system }) => { const s = slotsFrom(system)[4]; return J({ reply: 'تم تأكيد موعدك ✅', action: 'book', date: s.date, time: s.time, patient_name: 'رضا بن علي', patient_phone: '08050807020' }); };
   beh[P(15)] = () => J({ reply: 'ما كاش مشكل، موعدك مقبوض نهار الأربعاء على 10:00 🙏', action: 'none' });
   beh[P(18)] = () => J({ reply: "C'est déjà fait, le rendez-vous de samedi est bien annulé 👍", action: 'none' });
+  beh[P(21)] = () => J({ reply: "Votre rendez-vous est annulé, pas de souci.", action: 'none' });
   beh[P(19)] = ({ system }) => { const s = slotsFrom(system)[6]; return '{\n  "reply": "تم الحجز ✅\nنتلاقاو",\n  "action": "book",\n  "date": "' + s.date + '",\n  "time": "' + s.time + '",\n  "patient_name": "فاطمة بلعيد",\n  "\npatient_phone": "0772445566",\n  "service": "كشف عام"\n}'; };
   beh[P(16)] = () => J({ reply: 'ن\nأكدلك يوم الخميس؟ الجمعة رانا\n مغلوقين', action: 'none' });
   beh[P(17)] = ({ system }) => J({ reply: system.includes('بالفرنسية') ? 'Bonjour ! Oui, la consultation est à 2000 DA.' : 'الكشف بـ 2000 دج', action: 'none' });
@@ -188,7 +190,8 @@ async function mixed() {
     env.engine.runAndWait(entries(ev.text(P(15), 'خليك مرتاح', 'm15'))),
     env.engine.runAndWait(entries(ev.text(P(16), 'نهار الجمعة؟', 'm16'))),
     env.engine.runAndWait(entries(ev.text(P(19), 'نعم أكد', 'm19'))),
-    env.engine.runAndWait(entries(ev.text(P(18), 'Annulez mon rendez-vous de samedi svp', 'm18'))),
+    env.engine.runAndWait(entries(ev.text(P(18), 'Oui, annulez-le', 'm18'))),
+    env.engine.runAndWait(entries(ev.text(P(21), "Bonjour, c'est toujours bon pour mon rendez-vous ?", 'm21'))),
     env.engine.runAndWait(entries(ev.text(P(17), 'Bonjour, combien coûte la consultation svp ?', 'm17'))),
     env.engine.runAndWait(entries(ev.echo(P(13), 'رد البوت'), ev.echo2(P(13), 'echo'), ev.delivery(P(13)))),
   ]);
@@ -216,7 +219,8 @@ async function mixed() {
   ok(T(P(12))[0].includes('08:00'), '🎤 طلب حجز بالصوت يُفهم');
   ok(T(P(14))[0].includes('08050807020 ماشي صحيح') && !active(env.sheets).some((a) => a['معرف_المحادثة'] === P(14)), 'رقم هاتف غالط (11 رقم): ما يحجزش ويقولو الرقم اللي سمعو');
   ok(T(P(15))[0].startsWith('سمحلي 🙏 الموعد مازال ما تسجّلش') && !T(P(15))[0].includes('مقبوض'), 'حماية: ما يقولش "موعدك مقبوض" إذا ماكانش موعد مسجل');
-  ok(T(P(18))[0].startsWith('Votre rendez-vous du') && appt('BOLD18')['الحالة'] === 'مؤكد', 'حماية: ما يقولش "annulé" والموعد مازال مسجّل (الذاكرة غالطة)');
+  ok(T(P(21))[0].startsWith('Votre rendez-vous du') && appt('BOLD21')['الحالة'] === 'مؤكد', 'حماية: ما يقولش "annulé" والموعد مازال مسجّل (الذاكرة غالطة)');
+  ok(T(P(18))[0].includes('annulé') && appt('BOLD18')['الحالة'] === 'ملغى', 'المريض أكّد الإلغاء والنموذج قال "déjà annulé" من الذاكرة ← يتلغى بصح (بلا حلقة)');
   ok(active(env.sheets).some((a) => a['معرف_المحادثة'] === P(19) && a['الهاتف'] === '0772445566'), 'JSON مكسور من Gemini (سطر جديد وسط المفتاح والنص): الحجز يتسجّل عادي');
   ok(T(P(16))[0] === 'نأكدلك يوم الخميس؟ الجمعة رانا مغلوقين', 'سطر جديد وسط الكلمة/الجملة من Gemini يتصلّح');
   ok(T(P(17))[0].startsWith('Bonjour') , '🇫🇷 المريض اللي يكتب بالفرنسية: السياق يطلب الرد بالفرنسية');
