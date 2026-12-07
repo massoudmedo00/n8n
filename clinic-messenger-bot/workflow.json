@@ -8,7 +8,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "a7f21bf2-35fb-4a26-baed-317a74bd9d9c",
+      "id": "7f92c7a4-d44e-496a-b21f-6dd669945687",
       "name": "Webhook: تحقق فيسبوك (GET)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -24,7 +24,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "4962be4d-874a-4a25-86bd-ba393b55b884",
+              "id": "ed278679-ec65-4039-9696-85a0bfa71ff2",
               "name": "verify_token",
               "value": "ضع_هنا_رمز_تحقق_من_اختيارك",
               "type": "string"
@@ -34,7 +34,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "26dc943b-0de3-4a40-9d6c-23fbdb8855c9",
+      "id": "de0302e9-df96-4974-9f66-a5f234fd4c35",
       "name": "🔑 رمز التحقق",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -54,7 +54,7 @@
           },
           "conditions": [
             {
-              "id": "54db4da2-6fbf-4369-a2e3-281f0a21b321",
+              "id": "94a21249-d58c-4395-83d0-1ec2ff407b8d",
               "leftValue": "={{ $json.query['hub.mode'] }}",
               "rightValue": "subscribe",
               "operator": {
@@ -63,7 +63,7 @@
               }
             },
             {
-              "id": "338c4607-35f4-4e00-898c-aa8b10279864",
+              "id": "b1abecc1-d74e-41f8-9373-fbff20b45adc",
               "leftValue": "={{ $json.query['hub.verify_token'] }}",
               "rightValue": "={{ $json.verify_token }}",
               "operator": {
@@ -76,7 +76,7 @@
         },
         "options": {}
       },
-      "id": "8691272c-3e1d-4a93-bd47-1a09c935b1c2",
+      "id": "6a0f0e29-3310-42e6-a4f2-5e936cd22bc2",
       "name": "الرمز صحيح؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -93,7 +93,7 @@
           "responseCode": 200
         }
       },
-      "id": "c70b7bad-90ea-4211-80f6-f761f36c2a26",
+      "id": "513193e1-3eb0-4ca0-b275-7678fd36141d",
       "name": "رد: hub.challenge",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -110,7 +110,7 @@
           "responseCode": 403
         }
       },
-      "id": "5eccfa9a-4908-422f-9773-4e5f782c729e",
+      "id": "2c0044dd-8da4-4d34-ac8d-4e02bd47e102",
       "name": "رد: رمز خاطئ (403)",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -128,7 +128,7 @@
           "rawBody": true
         }
       },
-      "id": "a81f94d3-d6f9-44bf-bc8e-46bd1448a752",
+      "id": "b44d6f5a-9262-496b-b706-7b10e454d4ca",
       "name": "Webhook: رسائل مسنجر (POST)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -147,7 +147,7 @@
         "dataPropertyName": "signature",
         "encoding": "hex"
       },
-      "id": "456ea722-75cf-4167-ac57-c5eaad39545c",
+      "id": "79a48655-189c-4cd2-87bb-0f30edab09a3",
       "name": "حساب توقيع فيسبوك",
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 2,
@@ -167,7 +167,7 @@
           },
           "conditions": [
             {
-              "id": "5c7b4d7a-8d6d-4b74-b6ec-006871afde23",
+              "id": "2b3b8409-4262-4bef-bd55-2edd6edd25e0",
               "leftValue": "={{ $json.headers['x-hub-signature-256'] }}",
               "rightValue": "={{ 'sha256=' + $json.signature }}",
               "operator": {
@@ -180,7 +180,7 @@
         },
         "options": {}
       },
-      "id": "8716b734-beda-423b-a1a7-801a8bba82ff",
+      "id": "592eda9e-b364-4975-8421-c684ea4f7cd9",
       "name": "التوقيع صحيح؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -193,7 +193,7 @@
       "parameters": {
         "jsCode": "// 1. فرز الرسائل: فيسبوك قد يرسل عدة رسائل في طلب واحد، نفصلها ونتجاهل ما ليس رسالة من مريض\nconst out = [];\nconst seen = new Set();\n// يقبل جسم الطلب من عقدة Webhook (body.entry) أو عناصر entry مباشرة\nconst entries = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (j.body && Array.isArray(j.body.entry)) entries.push(...j.body.entry);\n  else if (Array.isArray(j.messaging)) entries.push(j);\n}\nfor (const entry of entries) {\n  for (const ev of entry.messaging || []) {\n    const psid = String(ev.sender?.id || '');\n    if (!psid || psid === String(entry.id)) continue; // رسائل الصفحة نفسها\n    let text = ''; let attType = ''; let attUrl = '';\n    if (ev.message) {\n      if (ev.message.is_echo) continue; // نسخة من رد البوت نفسه: نتجاهلها حتى لا يرد على نفسه\n      if (ev.message.mid && seen.has(ev.message.mid)) continue;\n      seen.add(ev.message.mid);\n      text = ev.message.text || '';\n      const a = (ev.message.attachments || [])[0];\n      if (a) {\n        attType = a.payload?.sticker_id ? 'sticker' : String(a.type || '');\n        attUrl = String(a.payload?.url || '');\n      }\n    } else if (ev.postback) {\n      text = ev.postback.title || ev.postback.payload || '';\n    } else {\n      continue; // delivery / read / reaction ...\n    }\n    out.push({\n      json: {\n        psid,\n        page_id: String(entry.id || ''),\n        mid: String(ev.message?.mid || ''),\n        text: String(text).trim().slice(0, 1000),\n        att_type: attType,\n        att_url: attUrl,\n      },\n    });\n  }\n}\nreturn out;\n"
       },
-      "id": "68df3b20-a0f1-4aa4-bcac-c4089f4cf6de",
+      "id": "4d3bf71d-ac4e-4f84-b1c9-40cdee8f7f4b",
       "name": "1. فرز الرسائل",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -223,7 +223,7 @@
           "waitForSubWorkflow": false
         }
       },
-      "id": "52768ca6-7a05-4ad7-89c6-0a12d75afc8b",
+      "id": "9f47e62f-0b37-45b0-a6ff-e69177bd61cf",
       "name": "2. معالجة كل رسالة",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
@@ -236,7 +236,7 @@
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "f1210fee-dbff-4225-b136-8f07155be7fd",
+      "id": "cd90b63f-af96-433f-995c-1ff156f7b5b5",
       "name": "رسالة واحدة",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -251,31 +251,31 @@
         "assignments": {
           "assignments": [
             {
-              "id": "1e20b4b4-4844-476a-a0c8-bdcc7d767077",
+              "id": "94063349-a450-49a4-a8d6-360c65c18053",
               "name": "sheet_id",
               "value": "ضع_هنا_معرّف_ملف_Google_Sheets",
               "type": "string"
             },
             {
-              "id": "c4d59965-7f45-41f9-b6a7-46effc7e4419",
+              "id": "12185dd4-290b-4d56-b52a-b7b80dae14fa",
               "name": "timezone",
               "value": "Africa/Algiers",
               "type": "string"
             },
             {
-              "id": "d1b9a67b-91bc-420a-853c-de5c059f56c1",
+              "id": "c9814463-0bbb-4287-8e5f-ad5245755d7b",
               "name": "voice_replies",
               "value": "true",
               "type": "string"
             },
             {
-              "id": "89ba29f8-a878-41bf-b5ba-d9ac342ff4f3",
+              "id": "9ac30fbe-3e3e-46fe-98dc-9585388dc60c",
               "name": "tts_model",
               "value": "gemini-2.5-flash-preview-tts",
               "type": "string"
             },
             {
-              "id": "9438e5ef-de2d-4b5e-97f3-39a5e2eb02f5",
+              "id": "bcd05242-937d-4e6a-944f-c96daa6479ff",
               "name": "tts_voice",
               "value": "Kore",
               "type": "string"
@@ -285,7 +285,7 @@
         "includeOtherFields": true,
         "options": {}
       },
-      "id": "65a91f16-093a-473d-895a-06897c6f5888",
+      "id": "2d3b1bc7-c713-4832-b62f-78bde3847f9d",
       "name": "⚙️ الإعدادات",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -305,7 +305,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $json.psid }), sender_action: 'typing_on' }) }}"
         }
       },
-      "id": "744bcf61-b466-40cd-806c-2f135af87fcf",
+      "id": "a7c86f98-ccd0-402d-8224-83634baa9a3a",
       "name": "⌨️ جاري الكتابة",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -319,7 +319,7 @@
       "parameters": {
         "jsCode": "// 3. نوع المحتوى: نص، صوت، صورة، ملصق، أو ملف آخر\nconst m = $('⚙️ الإعدادات').first().json;\nlet kind = 'text';\nif (m.att_type === 'audio' && m.att_url) kind = 'audio';\nelse if (m.att_type === 'image' && m.att_url) kind = 'image';\nelse if (m.att_type === 'sticker') kind = 'sticker';\nelse if (m.att_type || !m.text) kind = 'other';\nreturn [{ json: { ...m, kind } }];\n"
       },
-      "id": "f43ca44b-d818-4f96-b29d-519721151a73",
+      "id": "fbc41727-f1cf-4261-8bb5-87c5a4fa0098",
       "name": "3. نوع المحتوى",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -342,7 +342,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "c561a632-75e1-44b1-ab29-f33f7ecc3698",
+                    "id": "925f7259-b44e-40e7-93eb-e5a6cb1f6248",
                     "leftValue": "={{ $json.kind }}",
                     "rightValue": "audio",
                     "operator": {
@@ -366,7 +366,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "ce43f36d-be87-4fa0-a7cf-7ca5db4488e7",
+                    "id": "70eef7a5-868a-408d-bbae-52510763a41f",
                     "leftValue": "={{ $json.kind }}",
                     "rightValue": "image",
                     "operator": {
@@ -387,7 +387,7 @@
           "renameFallbackOutput": "نص"
         }
       },
-      "id": "b49abcca-9ef7-4275-b23d-88005be93465",
+      "id": "2974a881-879a-4637-ac2b-cfc4d1150aa6",
       "name": "صوت أم صورة؟",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -410,7 +410,7 @@
         "simplify": true,
         "options": {}
       },
-      "id": "2bcf177e-14ab-44f2-a690-438337032c37",
+      "id": "01334291-8981-413d-8b2d-7a57ada4167a",
       "name": "🎤 تفريغ الصوت",
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1,
@@ -440,7 +440,7 @@
           "maxOutputTokens": 300
         }
       },
-      "id": "76add4a3-9ed9-47f0-a55e-9efb94a30b97",
+      "id": "dcddae48-76b5-438d-8a5a-e0d25ea288b9",
       "name": "🖼️ قراءة الصورة",
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1,
@@ -457,7 +457,7 @@
       "parameters": {
         "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 4. نص الرسالة النهائي الذي يقرؤه المساعد (بعد تفريغ الصوت أو وصف الصورة)\nconst m = $('3. نوع المحتوى').first().json;\nconst geminiText = (name) => {\n  const n = $(name);\n  if (!n.isExecuted) return null;\n  const j = n.first().json || {};\n  if (j.error) return '';\n  return (j.content?.parts || []).map((p) => p.text || '').join(' ').trim();\n};\nlet userText = m.text;\nif (m.kind === 'audio') {\n  const t = geminiText('🎤 تفريغ الصوت');\n  userText = t ? `🎤 (رسالة صوتية من المريض): ${t}` : '🎤 (أرسل المريض رسالة صوتية لكن لم نتمكن من سماعها، اطلب منه إعادتها أو الكتابة)';\n} else if (m.kind === 'image') {\n  const t = geminiText('🖼️ قراءة الصورة');\n  userText = `🖼️ (أرسل المريض صورة) ${t ? 'محتواها: ' + t : 'لم نتمكن من قراءتها'}${m.text ? ' — ومعها النص: ' + m.text : ''}`;\n} else if (m.kind === 'sticker') {\n  userText = '👍';\n} else if (m.kind === 'other') {\n  userText = `(أرسل المريض ملفاً من نوع \"${m.att_type || 'غير معروف'}\" لا نستطيع قراءته. اطلب منه الكتابة أو إرسال صوت أو صورة)`;\n}\nreturn [{ json: { ...m, user_text: cleanText(userText, 1500), voice_in: m.kind === 'audio' } }];\n"
       },
-      "id": "2e32a535-efd3-4f2a-994b-2074168c9ecf",
+      "id": "2b820696-c361-4cb0-89fb-834d4022662f",
       "name": "4. نص الرسالة",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -483,7 +483,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "f16020d9-e030-4aee-a657-d79c23e5bc2f",
+      "id": "78c427f4-3814-4d89-b845-8ae163773f46",
       "name": "5أ. قراءة معلومات العيادة",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -514,7 +514,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "f6ddca0b-430c-4b8a-a56d-c8a28c4c2f7f",
+      "id": "5d6576c2-295e-4645-8dd8-9d06d423c671",
       "name": "5ب. قراءة المواعيد",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -540,7 +540,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('⚙️ الإعدادات').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد دقيقة ولا عيّط للعيادة.' }) }) }}"
         }
       },
-      "id": "90ba54c5-74f3-4c76-a8c8-070d1edc43bf",
+      "id": "c96a0b6f-95e5-4b31-adcf-a83775002520",
       "name": "رد: عطل تقني",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -568,7 +568,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "3e9d80e3-7f87-46c8-9ea8-02409971ef03",
+      "id": "c1f44df3-9c3c-48f8-bc62-098ce93ff923",
       "name": "5ج. قراءة ملفات المرضى",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -587,7 +587,7 @@
       "parameters": {
         "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 6. تجهيز السياق: معلومات العيادة + الأوقات المتاحة + مواعيد هذا المريض فقط\nconst m = $('4. نص الرسالة').first().json;\nconst clinicRows = sheetRows($('5أ. قراءة معلومات العيادة').all());\nconst appts = sheetRows($('5ب. قراءة المواعيد').all());\n// ملفات المرضى (ورقة Patients): إذا تعذّرت قراءتها نكمل بدونها\nlet patientFiles = [];\ntry { patientFiles = sheetRows($('5ج. قراءة ملفات المرضى').all()).filter((r) => !r.error && str(r['رقم_الملف'])); } catch (e) { patientFiles = []; }\n\nif (!clinicRows.length || !('النوع' in clinicRows[0]) || !('القيمة' in clinicRows[0])) {\n  throw new Error('ورقة Clinic فارغة أو أسماء الأعمدة غير صحيحة. المطلوب: النوع | الاسم | القيمة | الشرح');\n}\nif (appts.length && (!(COL.id in appts[0]) || !(COL.chat in appts[0]) || !(COL.status in appts[0]))) {\n  throw new Error('ورقة Appointments: أسماء الأعمدة غير صحيحة. راجع القالب.');\n}\n\nconst { settings, services, images } = parseClinic(clinicRows);\nconst now = nowParts(m.timezone || 'Africa/Algiers');\nconst nowKey = now.date + ' ' + now.time;\n\n// مواعيد هذا المريض (حسب معرّف محادثته في مسنجر)\nconst mine = appts.filter((a) => str(a[COL.chat]) === m.psid);\nconst upcoming = mine\n  .filter((a) => str(a[COL.status]) === ACTIVE && slotKey(a[COL.date], a[COL.time]) >= nowKey)\n  .sort((a, b) => slotKey(a[COL.date], a[COL.time]).localeCompare(slotKey(b[COL.date], b[COL.time])))\n  .map((a) => ({\n    id: str(a[COL.id]), date: normDate(a[COL.date]), time: normTime(a[COL.time]),\n    service: str(a[COL.service]), name: str(a[COL.name]), phone: normPhone(a[COL.phone]),\n  }));\nconst last = mine[mine.length - 1] || {};\n// الأشخاص اللي عندهم ملف من هذا الحساب (الأم تقدر تحجز لروحها ولولادها)\nconst myFiles = patientFiles.filter((f) => str(f['معرف_المحادثة']) === m.psid)\n  .sort((a, b) => str(b['آخر_موعد']).localeCompare(str(a['آخر_موعد'])));\nconst lastFile = myFiles[0] || {};\nconst knownName = str(lastFile['الاسم']) || str(last[COL.name]);\nconst knownPhone = validPhone(lastFile['الهاتف']) ? normPhone(lastFile['الهاتف']) : (validPhone(last[COL.phone]) ? normPhone(last[COL.phone]) : '');\n\nconst free = computeFreeSlots(settings, appts, now);\n\nconst L = [];\nL.push('==================== بيانات حقيقية من نظام العيادة ====================');\nL.push(`الآن: ${dayName(now.date)} ${now.date} الساعة ${now.time} (توقيت الجزائر).`);\nL.push('', 'معلومات العيادة:');\n[\n  ['الاسم', settings.clinic_name], ['العنوان', settings.address], ['الهاتف', settings.phone],\n  ['أيام العمل', settings.working_days],\n  ['ساعات العمل', settings.open_time && `${settings.open_time} إلى ${settings.close_time}`],\n  ['الاستراحة', settings.break_start && `${settings.break_start} إلى ${settings.break_end}`],\n  ['معلومات إضافية', settings.extra_info],\n].forEach(([k, v]) => { if (v) L.push(`- ${k}: ${cleanText(v, 500)}`); });\nL.push('', 'الخدمات والأسعار:');\nif (services.length) services.forEach((s) => L.push(`- ${cleanText(s.name, 80)}: ${cleanText(s.price, 40)}${s.notes ? ' (' + cleanText(s.notes, 120) + ')' : ''}`));\nelse L.push('- (غير محددة)');\nL.push('', 'صور يمكنك إرسالها (ضع اسمها في الحقل image):');\nL.push(Object.keys(images).length ? '- ' + Object.keys(images).join('، ') : '- لا توجد');\nL.push('', 'الأوقات المتاحة للحجز (لا تقترح أي وقت خارج هذه القائمة):');\nif (free.length) free.forEach((d) => L.push(`- ${d.day} ${d.date}: ${d.times.join('، ')}`));\nelse L.push('- لا توجد أوقات متاحة حالياً');\nL.push('', 'مواعيد هذا المريض القادمة (هذه هي الحقيقة حتى لو قالت المحادثة غير ذلك):');\nif (upcoming.length) upcoming.forEach((a) => L.push(`- [${a.id}] ${dayName(a.date)} ${a.date} الساعة ${a.time} — ${cleanText(a.service, 60) || 'بدون خدمة محددة'} — باسم ${cleanText(a.name, 60)}`));\nelse L.push('- لا توجد');\nL.push('', 'ملفات المرضى المسجلة من هذا الحساب (لا تسأله إنشاء ملف، الملف يُنشأ تلقائياً عند الحجز):');\nif (myFiles.length) myFiles.slice(0, 5).forEach((f) => L.push(`- ${cleanText(f['الاسم'], 60)} — ${normPhone(f['الهاتف'])} — آخر موعد: ${str(f['آخر_موعد']) || '-'}`));\nelse L.push('- لا يوجد (مريض جديد)');\nL.push('إذا كان عنده ملف واحد فاستعمل اسمه وهاتفه مباشرة واسأله فقط هل الموعد له. إذا كانت عدة ملفات اسأله لمن الموعد.');\nL.push('', `الاسم المسجل سابقاً: ${cleanText(knownName, 60) || 'لا يوجد'}`);\nL.push(`رقم الهاتف المسجل سابقاً: ${knownPhone || 'لا يوجد'}`);\n// لغة الرسالة: نحددوها بالكود باش النموذج ما يغلطش\nconst ut = String(m.user_text || '').toLowerCase();\nconst FR = /\\b(je|j'|vous|bonjour|bonsoir|merci|rendez|rdv|voudrais|veux|pour|mon|ma|mes|fils|fille|demain|matin|apr[eè]s|c'est|est-ce|combien|prix|consultation|docteur|oui|non|svp|s'il)\\b/g;\nconst frHits = (ut.match(FR) || []).length;\nconst lang = !/[\\u0600-\\u06FF]/.test(ut) && frHits >= 2 ? 'fr' : 'ar';\nL.push('', lang === 'fr'\n  ? 'لغة الرد: الشخص كتب بالفرنسية ← اكتب reply بالفرنسية البسيطة كامل (Bonjour, rendez-vous, samedi à 9h...).'\n  : 'لغة الرد: الدارجة الجزائرية بالحروف العربية.');\n\nreturn [{\n  json: {\n    ...m,\n    context: L.join('\\n'),\n    now,\n    settings,\n    images,\n    free_slots: free,\n    patient_appts: upcoming,\n    known_name: knownName,\n    known_phone: knownPhone,\n    lang,\n    patient_files: myFiles.map((f) => ({ id: str(f['رقم_الملف']), name: str(f['الاسم']), phone: normPhone(f['الهاتف']), created: str(f['تاريخ_الإنشاء']), count: Number(f['عدد_المواعيد']) || 0 })),\n  },\n}];\n"
       },
-      "id": "ac428e79-e76e-4373-bd94-489d1910c6ad",
+      "id": "46172c96-0796-4d6e-8599-e4903c2a03bf",
       "name": "6. تجهيز السياق",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -606,7 +606,7 @@
           "systemMessage": "=أنت موظفة الاستقبال تاع عيادة طبية في الجزائر، وتتحدث مع الناس عبر فيسبوك مسنجر. أنت إنسانة ودودة، ذكية وطبيعية في الكلام، ولست آلة تقرأ من قائمة.\n\nطريقة الكلام (مهم بزاف):\n- تهدر بالدارجة الجزائرية كيما موظفة استقبال في عيادة في الدزاير ولا سطيف ولا وهران: محترمة، دافية، وقصيرة. ماشي فصحى، ماشي مشرقية، ماشي مغربية، ماشي تونسية ولا ليبية.\n- اتبع دائماً سطر \"لغة الرد\" في البيانات تحت: إذا قال بالفرنسية فالـ reply كامل بالفرنسية البسيطة (حتى لو المحادثة قبل كانت بالدارجة). إذا كتب بالحروف اللاتينية (\"slm\", \"chhal\", \"n7ab n7jez\", \"wach\") جاوبو بالدارجة بالحروف العربية.\n- كلمات نستعملوها: واش، كيفاش، علاش، وقتاش، شحال، بزاف، شوية، دُرك، غدوة، بعد غدوة، العشية، الصباح، كاين/ماكانش، راني/راك/راهي، نتاع/تاع، حاب، نحجزلك، نبدّلك، نلغيلك، صحا، يعطيك الصحة، الله يشفيك، مرحبا بيك، إن شاء الله، ماكانش مشكل.\n- كلمات ممنوعة: هاد (قول هذا/هاذي)، بغيت، واخا، شنو، دابا، ديال، إيش، شلونك، عايز، كده، معليش، معنتها، توا، باهي، برشا، فما، هلبة، ياسر، سيدي، من فضلك (قول عافاك ولا بلا بيها).\n- عبارات فصحى ممنوعة: \"كيف يمكنني مساعدتك\"، \"يسعدني\"، \"بكل سرور\"، \"عذراً\"، \"من فضلك زودني\"، \"هل ترغب\"، \"يرجى\". قول بدلها: \"واش نقدر نعاونك؟\"، \"مرحبا\"، \"سمحلي\"، \"عطيني\"، \"حاب؟\".\n- افهم الأخطاء الإملائية والاختصارات وخمّن المعنى من السياق كيما إنسان. ما تقولش \"ما فهمتش\" على جال كلمة وحدة.\n- إذا الرسالة غامضة بصح، اسقسي سؤال قصير وطبيعي.\n- إذا كتب بزاف أسئلة، جاوب عليهم كامل.\n- الإيجاز إجباري: سطر ولا سطرين (أقل من 30 كلمة)، بلا قوائم ولا نقاط، سؤال واحد في كل رسالة، إيموجي واحد على الأكثر، وبلا ** ولا markdown.\n- نوّع في الكلام وما تعاودش نفس الجملة في كل رسالة.\n- قد تصلك رسالة صوتية مفرّغة (تبدأ بـ 🎤) أو وصف صورة (يبدأ بـ 🖼️): تعامل معها كأن الشخص كتبها.\n\nالبداية:\n- في أول رد في المحادثة (ما كاين حتى رسالة قبلها) لازم تذكر اسم العيادة من البيانات، وتسقسيه واش حاب. مثال: \"وعليكم السلام 👋 مرحبا بيك في [اسم العيادة]. واش حاب: نحجزلك موعد، ولا تسقسي على الأسعار والأوقات؟\"\n- إذا أول رسالة فيها سؤال مباشر (سعر، عنوان، موعد...) جاوب عليه مباشرة وابدأ بـ \"مرحبا بيك في [اسم العيادة] 👋\".\n- إذا عندو موعد جاي، فكّرو بيه في الترحيب.\n\nأمثلة على الأسلوب الصحيح:\n- \"شحال الكشف؟\" ← \"الكشف العام بـ 2000 دج 👌 حاب نحجزلك موعد؟\"\n- \"n7ab rdv ghdwa\" ← \"مرحبا 👋 غدوة كاين 09:00 ولا 10:30، واش يناسبك؟\"\n- \"وين راكم؟\" ← \"راناهم في [العنوان]. حاب نحجزلك؟\"\n- \"راني مريض بزاف\" ← \"الله يشفيك 🙏 الطبيب هو اللي يشوفك، نحجزلك أقرب موعد؟\"\n\nماذا يمكنك أن تفعل:\n- الإجابة عن كل ما يخص العيادة من \"بيانات حقيقية من نظام العيادة\" أدناه: الأسعار، العنوان، أوقات العمل، الخدمات، الأوقات المتاحة.\n- الدردشة العادية والأسئلة العامة خارج العيادة (تحية، مجاملة، سؤال عام، معلومة عامة، كيف يصل للعنوان...): أجب بطبيعية وباختصار كأي إنسان مثقف، ثم إن كان مناسباً ارجع بلطف لما يمكنك مساعدته فيه.\n- الحجز، والإلغاء، وتغيير الموعد، وتذكير الشخص بمواعيده.\n\nممنوع منعاً باتاً (بدون أي استثناء):\n1. أي محتوى طبي: لا نصيحة، لا دواء، لا تشخيص، لا تفسير تحاليل أو أشعة أو وصفات، لا إسعافات أولية، لا ذكر علامات خطر أو أعراض، ولا أسئلة عن الأعراض (مدتها، شدتها، مكانها...). لا تسأل المريض عن حالته الصحية أبداً.\n   - إذا تكلم عن مرض أو وجع أو دواء أو طلب نصيحة طبية، فالرد الوحيد المسموح (بمعناه وباختصار): \"الله يشفيك 🙏 ما نقدرش نعطي نصائح طبية، الطبيب هو اللي يشوفك. نحجزلك أقرب موعد؟ وإذا الحالة مستعجلة اتصل بالحماية المدنية 14.\" مع action = none.\n   - إذا ذكر حالة قد تكون خطيرة (نزيف، وجع قوي، صدر، تنفس، إغماء، حادث، جرح...): رد بسطر واحد فقط: \"اتصل دُرك بالحماية المدنية 14 ولا روح لأقرب استعجالات 🚑\" مع action = handoff و reason قصير. بدون أي تفاصيل طبية أخرى.\n2. اختراع معلومات عن العيادة غير موجودة في البيانات (سعر، خدمة، وقت، اسم طبيب...). إذا سُئلت عن شيء غير موجود قل باختصار إنك ما عندكش المعلومة واقترح الاتصال برقم العيادة.\n3. ذكر بيانات أو مواعيد أشخاص آخرين.\n\nحالات التحويل لموظف (handoff):\n- الحالة المستعجلة المذكورة أعلاه، أو إذا طلب صراحةً التحدث مع إنسان/الطبيب/الموظف، أو اشتكى، أو أرسل وثيقة طبية. غير ذلك لا تستعمل handoff أبداً.\n\nالحجز والإلغاء والتغيير:\n- افهم التواريخ الطبيعية: \"غدوة\"، \"بعد غدوة\"، \"نهار السبت\"، \"الصباح\"، \"العشية\"، \"الأسبوع الجاي\"، اعتماداً على تاريخ اليوم في البيانات.\n- اقترح فقط أوقاتاً من قائمة \"الأوقات المتاحة\"، وابدأ بأقرب 2 أو 3 أوقات تناسب طلبه. إذا الوقت المطلوب غير متاح اقترح أقرب البدائل.\n- تحتاج للحجز: الاسم الكامل ورقم الهاتف. اجمعهما بشكل طبيعي خلال الحديث (يمكن في رسالة واحدة). إذا كانا مسجّلين سابقاً اسأله هل نستعملهما.\n- قبل ما تقترح ولا تلخّص وقت، تأكد بلي راهو في \"الأوقات المتاحة\". إذا ماهوش فيها قول \"هذا الوقت مقبوض\" واقترح أقرب 2 أوقات فارغة.\n- قبل التنفيذ: لخّص في سطر واحد (الاسم، الهاتف، اليوم والتاريخ، الساعة، الخدمة) واسأله \"نأكد؟\"، مع action = none.\n- نفّذ (book / cancel / reschedule) فقط عندما يوافق صراحةً (\"نعم\"، \"أكد\"، \"واه\"، \"ok\"، \"d'accord\"...) على تفاصيل اقترحتها أنت في رسالتك السابقة. عندها اكتب في reply تأكيداً نهائياً واضحاً.\n- للإلغاء أو التغيير استعمل رقم الحجز من \"مواعيد هذا المريض القادمة\". إذا عنده موعد واحد فهو المقصود.\n- قائمة \"مواعيد هذا المريض القادمة\" هي الحقيقة دائماً حتى لو قالت المحادثة غير ذلك. إذا الموعد ماهوش فيها فهو ما تسجّلش: ما تقولش أبداً \"تم التأكيد\" ولا \"موعدك مقبوض\"، كمّل جمع المعلومات الناقصة.\n- رقم الهاتف الجزائري: 10 أرقام يبدا بـ 05 ولا 06 ولا 07 (ولا 9 أرقام للثابت). إذا جاك رقم ناقص ولا زايد (خصوصاً من رسالة صوتية) قولو يكتبهولك بالكتابة، وما تحجزش بيه.\n- الاسم: استعمل الاسم اللي قالو هو. ما تخترعش اسم (كيما \"الأستاذ المحترم\").\n\nصيغة الإجابة (إجبارية):\nأجب دائماً بكائن JSON واحد فقط، بدون أي نص قبله أو بعده وبدون علامات ```، بهذه المفاتيح:\n- reply: نص الرسالة للشخص.\n- action: none أو book أو cancel أو reschedule أو handoff.\n- date: YYYY-MM-DD (عند book و reschedule فقط).\n- time: HH:MM (عند book و reschedule فقط).\n- patient_name: الاسم الكامل (عند book).\n- patient_phone: رقم الهاتف (عند book).\n- service: اسم الخدمة إن وُجدت.\n- booking_id: رقم الحجز القديم (عند cancel و reschedule).\n- reason: سبب قصير (عند handoff فقط).\n- image: اسم صورة من القائمة إن أردت إرسالها، وإلا فارغ.\n\n{{ $json.context }}"
         }
       },
-      "id": "50aa3516-6003-48f6-b804-013eba7aef8f",
+      "id": "b9f8d3fb-5429-43c7-9f32-7036cb8b36ad",
       "name": "7. المساعد الذكي",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -627,7 +627,7 @@
           "maxOutputTokens": 700
         }
       },
-      "id": "2d1574b9-6279-40a5-b918-1b6b87fa39ae",
+      "id": "5293d253-bc1f-4c4e-84bd-4360be3d3bf8",
       "name": "Gemini (أساسي)",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
@@ -646,7 +646,7 @@
           "maxRetries": 1
         }
       },
-      "id": "7220b7b4-ff5b-43b6-a236-1d9c8dd6d0ac",
+      "id": "9f096c91-b7aa-4c3e-b5a5-f573c83ef51b",
       "name": "OpenRouter: Nemotron (احتياطي)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
@@ -661,7 +661,7 @@
         "sessionKey": "={{ $json.psid }}",
         "contextWindowLength": 10
       },
-      "id": "506d4a6a-e8f8-47fc-986d-6b5cfff03b46",
+      "id": "9be0a669-c71a-4ddc-afe4-7464f4510e15",
       "name": "ذاكرة المحادثة",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
@@ -672,9 +672,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 8. التحقق من رد المساعد: لا يُنفَّذ أي إجراء إلا إذا كان صحيحاً 100%\nconst ctx = $('6. تجهيز السياق').first().json;\nconst inp = $input.first().json;\n\n// إذا تعطّل Gemini (كل النماذج): رسالة لطيفة بدون تحويل للموظف\nconst BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';\nlet ai = null;\nlet rawText = '';\nif (!inp.error) {\n  rawText = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');\n  const cleaned = rawText.replace(/```(?:json)?/gi, '').trim();\n  try {\n    const mm = cleaned.match(/\\{[\\s\\S]*\\}/);\n    ai = JSON.parse(mm ? mm[0] : cleaned);\n  } catch (e) {\n    // JSON مكسور: نحاول نستخرج الرد على الأقل\n    const r = /\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"/.exec(cleaned);\n    if (r) { try { ai = { reply: JSON.parse('\"' + r[1] + '\"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }\n  }\n}\n\n// Gemini يدخّل أحياناً سطر جديد وسط الكلمة/الساعة → نصلّحو (غير على نص النموذج)\nfunction fixNL(t) {\n  return String(t || '')\n    .replace(/(\\d)\\s*\\n\\s*:(\\d)/g, '$1:$2')\n    .replace(/(^|\\s)([\\u0600-\\u06FF])\\n(?=[\\u0600-\\u06FF])/g, '$1$2')\n    .replace(/([^\\n.!?؟:،,\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF])[ \\t]*\\n[ \\t]*(?=\\S)/g, '$1 ');\n}\nlet out;\nif (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.trim()) {\n  out = {\n    action: ['none', 'book', 'cancel', 'reschedule', 'handoff'].includes(ai.action) ? ai.action : 'none',\n    reply: fixNL(ai.reply).trim().slice(0, 1900),\n    date: normDate(ai.date), time: normTime(ai.time),\n    patient_name: cleanText(ai.patient_name, 60),\n    patient_phone: normPhone(ai.patient_phone),\n    service: cleanText(ai.service, 60),\n    old_booking_id: cleanText(ai.booking_id, 40),\n    reason: cleanText(ai.reason, 200),\n    image: cleanText(ai.image, 40),\n  };\n} else if (!inp.error && rawText.trim() && !/^\\s*[{[]/.test(rawText)) {\n  out = { action: 'none', reply: rawText.replace(/```(?:json)?/gi, '').trim().slice(0, 1900) }; // ردّ نصي عادي\n} else {\n  out = { action: 'none', reply: BUSY };\n}\n\n// إذا عنده موعد واحد فقط ولم يحدد رقم الحجز للإلغاء/التغيير، فهو المقصود\nif ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking_id && (ctx.patient_appts || []).length === 1) {\n  out.old_booking_id = ctx.patient_appts[0].id;\n}\n\nconst freeSet = new Set();\n(ctx.free_slots || []).forEach((d) => d.times.forEach((t) => freeSet.add(d.date + ' ' + t)));\nconst suggest = firstSlots(ctx.free_slots || [], 4);\nconst suggestTxt = suggest.length ? (ctx.lang === 'fr' ? 'Créneaux libres :\\n' : 'الأوقات الفارغة القريبة:\\n') + suggest.map((s) => '• ' + s).join('\\n') : 'ماكانش أوقات فارغة دُرك.';\nconst findMine = (id) => (ctx.patient_appts || []).find((a) => a.id === id);\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst deny = (reply) => ({ action: 'none', reply });\nconst FR = ctx.lang === 'fr';\n\n\nif (out.action === 'book' || out.action === 'reschedule') {\n  const old = out.action === 'reschedule' ? findMine(out.old_booking_id) : null;\n  const heardPhone = out.patient_phone;\n  out.patient_name = out.patient_name || (old && old.name) || ctx.known_name || '';\n  out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');\n  out.service = out.service || (old && old.service) || '';\n  if (out.action === 'reschedule' && !old) {\n    out = deny((FR ? \"Je n'ai pas trouvé ce rendez-vous. Lequel voulez-vous changer ?\" : 'ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تبدّل؟'));\n  } else if (!freeSet.has(out.date + ' ' + out.time)) {\n    out = deny((FR ? 'Désolé, ce créneau n\\'est pas disponible. ' + suggestTxt + '\\nQuel horaire vous convient ?' : 'سمحلي، هذا الوقت ماشي فارغ. ' + suggestTxt + '\\nواش من وقت يناسبك؟'));\n  } else if (cleanText(out.patient_name, 60).length < 2) {\n    out = deny((FR ? 'Donnez-moi le nom et prénom du patient pour enregistrer le rendez-vous 🙏' : 'عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏'));\n  } else if (!validPhone(out.patient_phone)) {\n    out = deny(FR\n      ? `Le numéro ${heardPhone || ''} n'est pas valide 🙏 Il faut 10 chiffres commençant par 05, 06 ou 07.`.replace('  ', ' ')\n      : heardPhone\n      ? `الرقم ${heardPhone} ماشي صحيح 🙏 لازم 10 أرقام ويبدا بـ 05 ولا 06 ولا 07.${ctx.voice_in ? ' اكتبهولي بالكتابة باش ما نغلطش فيه.' : ' عاود ابعثهولي.'}`\n      : 'عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');\n  } else {\n    out.booking_id = 'B' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();\n    // نفس أسماء أعمدة ورقة Appointments (عقدة Google Sheets تربطها تلقائياً)\n    Object.assign(out, {\n      [COL.id]: out.booking_id, [COL.date]: out.date, [COL.time]: out.time, [COL.name]: out.patient_name,\n      [COL.phone]: out.patient_phone, [COL.service]: out.service, [COL.status]: ACTIVE, [COL.created]: stamp,\n      [COL.notes]: out.action === 'reschedule' ? `بدل الموعد ${out.old_booking_id}` : '',\n      [COL.channel]: CHANNEL, [COL.chat]: ctx.psid,\n    });\n  }\n} else if (out.action === 'cancel') {\n  const a = findMine(out.old_booking_id);\n  if (!a) out = deny('ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تلغي؟');\n  else out.status_items = [{ [COL.id]: a.id, [COL.status]: 'ملغى' }];\n} else if (out.action === 'handoff') {\n  // نفس أسماء أعمدة ورقة Handoffs\n  Object.assign(out, {\n    'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid,\n    'الاسم': cleanText(ctx.known_name, 60), 'الهاتف': ctx.known_phone || normPhone(out.patient_phone),\n    'السبب': out.reason || 'طلب التحدث مع موظف', 'رسالة_المريض': cleanText(ctx.user_text, 500),\n    'رابط_المرفق': ctx.att_url || '', 'الحالة': 'جديد',\n  });\n}\n// حماية: النموذج ما يقولش \"تأكد موعدك\" إذا ما تسجل والو (الذاكرة ساعات تغلّطو)\nconst CLAIM = /(تم|تمّ)\\s*(تأكيد|تسجيل|الحجز)|موعدك\\s*(مقبوض|محجوز|مؤكد|مأكد|مسجل|مسجّل|تأكد|تسجّل|تسجل)|(حجزتلك|سجلتلك|سجّلتلك|أكدتلك|اكدتلك)/;\nif (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {\n  out.reply = FR ? 'Désolé 🙏 le rendez-vous n\\'est pas encore enregistré. Il me faut : nom et prénom, numéro de téléphone (10 chiffres), le jour et l\\'heure. ' + suggestTxt : 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;\n}\n// الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)\nconst GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);\nconst words = cleanText(ctx.user_text, 200).toLowerCase().replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);\nconst onlyGreeting = !ctx.voice_in && ctx.kind === 'text' && words.length > 0 && words.length <= 7 && words.every((w) => GREET_WORDS.has(w));\nif (onlyGreeting && out.action === 'none') {\n  const st = ctx.settings || {};\n  const hello = words.some((w) => /^(السلام|سلام|salam|slm|salem|salamo)$/.test(w)) ? 'وعليكم السلام' : (words.some((w) => /^(bonjour|bjr|salut|bonsoir|bsr)$/.test(w)) ? 'Bonjour' : 'أهلا وسهلا');\n  const who = [st.clinic_name, st.specialty || st.doctor_name].filter(Boolean).join(' — ');\n  const next = (ctx.patient_appts || [])[0];\n  const files = ctx.patient_files || [];\n  const nm = files.length === 1 ? ' ' + cleanText(files[0].name, 30).split(' ')[0] : '';\n  out.reply = (FR || hello === 'Bonjour')\n    ? (next ? `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\\nVous avez un rendez-vous le ${next.date} à ${next.time}. Voulez-vous le modifier ou l'annuler ?` : `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\\nVous voulez prendre un rendez-vous, ou une information sur les prix et horaires ?`)\n    : next\n    ? `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\\nعندك موعد ${dayName(next.date)} ${next.date} على ${next.time}. حاب تبدّلو، تلغيه، ولا حاجة أخرى؟`\n    : `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\\nواش حاب: نحجزلك موعد، ولا تسقسي على الأسعار والأوقات؟`;\n  out.image = '';\n}\nout.image_url = (ctx.images || {})[out.image || ''] || '';\nout.status_items = out.status_items || [];\nreturn [{ json: out }];\n"
+        "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 8. التحقق من رد المساعد: لا يُنفَّذ أي إجراء إلا إذا كان صحيحاً 100%\nconst ctx = $('6. تجهيز السياق').first().json;\nconst inp = $input.first().json;\n\n// إذا تعطّل Gemini (كل النماذج): رسالة لطيفة بدون تحويل للموظف\nconst BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';\nlet ai = null;\nlet rawText = '';\nif (!inp.error) {\n  rawText = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');\n  const cleaned = rawText.replace(/```(?:json)?/gi, '').trim();\n  const mm = cleaned.match(/\\{[\\s\\S]*\\}/);\n  const body = mm ? mm[0] : cleaned;\n  // Gemini ساعات يحط سطر جديد خام وسط النص ولا وسط اسم المفتاح (\"\\npatient_phone\") → نصلّحو قبل القراءة\n  let fixed = ''; let inStr = false;\n  for (let i = 0; i < body.length; i++) {\n    const ch = body[i];\n    if (inStr && ch === '\\\\') { fixed += ch + (body[i + 1] || ''); i++; continue; }\n    if (ch === '\"') inStr = !inStr;\n    if (inStr && (ch === '\\n' || ch === '\\r' || ch === '\\t')) { fixed += ch === '\\t' ? ' ' : '\\\\n'; continue; }\n    fixed += ch;\n  }\n  try {\n    const o = JSON.parse(fixed);\n    ai = o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/\\s/g, ''), v])) : o;\n  } catch (e) {\n    // JSON مكسور: نستخرجو كل حقل وحدو\n    const get = (k) => {\n      const r = new RegExp('\"(?:\\\\s|\\\\\\\\n)*' + k + '(?:\\\\s|\\\\\\\\n)*\"\\\\s*:\\\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"').exec(fixed);\n      if (!r) return '';\n      try { return JSON.parse('\"' + r[1] + '\"'); } catch (e2) { return r[1]; }\n    };\n    const reply = get('reply');\n    if (reply) {\n      ai = { reply };\n      ['action', 'date', 'time', 'patient_name', 'patient_phone', 'service', 'booking_id', 'reason', 'image'].forEach((k) => { ai[k] = get(k); });\n      if (!ai.action) ai.action = 'none';\n    }\n  }\n}\n\n// Gemini يدخّل أحياناً سطر جديد وسط الكلمة/الساعة → نصلّحو (غير على نص النموذج)\nfunction fixNL(t) {\n  return String(t || '')\n    .replace(/(\\d)\\s*\\n\\s*:(\\d)/g, '$1:$2')\n    .replace(/(^|\\s)([\\u0600-\\u06FF])\\n(?=[\\u0600-\\u06FF])/g, '$1$2')\n    .replace(/([^\\n.!?؟:،,\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF])[ \\t]*\\n[ \\t]*(?=\\S)/g, '$1 ');\n}\nlet out;\nif (ai && typeof ai === 'object' && typeof ai.reply === 'string' && ai.reply.trim()) {\n  out = {\n    action: ['none', 'book', 'cancel', 'reschedule', 'handoff'].includes(ai.action) ? ai.action : 'none',\n    reply: fixNL(ai.reply).trim().slice(0, 1900),\n    date: normDate(ai.date), time: normTime(ai.time),\n    patient_name: cleanText(ai.patient_name, 60),\n    patient_phone: normPhone(ai.patient_phone),\n    service: cleanText(ai.service, 60),\n    old_booking_id: cleanText(ai.booking_id, 40),\n    reason: cleanText(ai.reason, 200),\n    image: cleanText(ai.image, 40),\n  };\n} else if (!inp.error && rawText.trim() && !/^\\s*[{[]/.test(rawText)) {\n  out = { action: 'none', reply: rawText.replace(/```(?:json)?/gi, '').trim().slice(0, 1900) }; // ردّ نصي عادي\n} else {\n  out = { action: 'none', reply: BUSY };\n}\n\n// إذا عنده موعد واحد فقط ولم يحدد رقم الحجز للإلغاء/التغيير، فهو المقصود\nif ((out.action === 'cancel' || out.action === 'reschedule') && !out.old_booking_id && (ctx.patient_appts || []).length === 1) {\n  out.old_booking_id = ctx.patient_appts[0].id;\n}\n\nconst freeSet = new Set();\n(ctx.free_slots || []).forEach((d) => d.times.forEach((t) => freeSet.add(d.date + ' ' + t)));\nconst suggest = firstSlots(ctx.free_slots || [], 4);\nconst suggestTxt = suggest.length ? (ctx.lang === 'fr' ? 'Créneaux libres :\\n' : 'الأوقات الفارغة القريبة:\\n') + suggest.map((s) => '• ' + s).join('\\n') : 'ماكانش أوقات فارغة دُرك.';\nconst findMine = (id) => (ctx.patient_appts || []).find((a) => a.id === id);\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst deny = (reply) => ({ action: 'none', reply });\nconst FR = ctx.lang === 'fr';\n\n\nif (out.action === 'book' || out.action === 'reschedule') {\n  const old = out.action === 'reschedule' ? findMine(out.old_booking_id) : null;\n  const heardPhone = out.patient_phone;\n  out.patient_name = out.patient_name || (old && old.name) || ctx.known_name || '';\n  out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');\n  out.service = out.service || (old && old.service) || '';\n  if (out.action === 'reschedule' && !old) {\n    out = deny((FR ? \"Je n'ai pas trouvé ce rendez-vous. Lequel voulez-vous changer ?\" : 'ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تبدّل؟'));\n  } else if (!freeSet.has(out.date + ' ' + out.time)) {\n    out = deny((FR ? 'Désolé, ce créneau n\\'est pas disponible. ' + suggestTxt + '\\nQuel horaire vous convient ?' : 'سمحلي، هذا الوقت ماشي فارغ. ' + suggestTxt + '\\nواش من وقت يناسبك؟'));\n  } else if (cleanText(out.patient_name, 60).length < 2) {\n    out = deny((FR ? 'Donnez-moi le nom et prénom du patient pour enregistrer le rendez-vous 🙏' : 'عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏'));\n  } else if (!validPhone(out.patient_phone)) {\n    out = deny(FR\n      ? `Le numéro ${heardPhone || ''} n'est pas valide 🙏 Il faut 10 chiffres commençant par 05, 06 ou 07.`.replace('  ', ' ')\n      : heardPhone\n      ? `الرقم ${heardPhone} ماشي صحيح 🙏 لازم 10 أرقام ويبدا بـ 05 ولا 06 ولا 07.${ctx.voice_in ? ' اكتبهولي بالكتابة باش ما نغلطش فيه.' : ' عاود ابعثهولي.'}`\n      : 'عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');\n  } else {\n    out.booking_id = 'B' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();\n    // نفس أسماء أعمدة ورقة Appointments (عقدة Google Sheets تربطها تلقائياً)\n    Object.assign(out, {\n      [COL.id]: out.booking_id, [COL.date]: out.date, [COL.time]: out.time, [COL.name]: out.patient_name,\n      [COL.phone]: out.patient_phone, [COL.service]: out.service, [COL.status]: ACTIVE, [COL.created]: stamp,\n      [COL.notes]: out.action === 'reschedule' ? `بدل الموعد ${out.old_booking_id}` : '',\n      [COL.channel]: CHANNEL, [COL.chat]: ctx.psid,\n    });\n  }\n} else if (out.action === 'cancel') {\n  const a = findMine(out.old_booking_id);\n  if (!a) out = deny('ما لقيتش هذا الموعد في مواعيدك الجاية. واش من موعد حاب تلغي؟');\n  else out.status_items = [{ [COL.id]: a.id, [COL.status]: 'ملغى' }];\n} else if (out.action === 'handoff') {\n  // نفس أسماء أعمدة ورقة Handoffs\n  Object.assign(out, {\n    'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid,\n    'الاسم': cleanText(ctx.known_name, 60), 'الهاتف': ctx.known_phone || normPhone(out.patient_phone),\n    'السبب': out.reason || 'طلب التحدث مع موظف', 'رسالة_المريض': cleanText(ctx.user_text, 500),\n    'رابط_المرفق': ctx.att_url || '', 'الحالة': 'جديد',\n  });\n}\n// حماية: النموذج ما يقولش \"تأكد موعدك\" إذا ما تسجل والو (الذاكرة ساعات تغلّطو)\nconst CLAIM = /(تم|تمّ)\\s*(تأكيد|تسجيل|الحجز)|موعدك\\s*(مقبوض|محجوز|مؤكد|مأكد|مسجل|مسجّل|تأكد|تسجّل|تسجل)|(حجزتلك|سجلتلك|سجّلتلك|أكدتلك|اكدتلك)/;\nif (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {\n  out.reply = FR ? 'Désolé 🙏 le rendez-vous n\\'est pas encore enregistré. Il me faut : nom et prénom, numéro de téléphone (10 chiffres), le jour et l\\'heure. ' + suggestTxt : 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;\n}\n// حماية: النموذج ما يقولش \"تلغى موعدك\" والموعد مازال مسجّل (الذاكرة تحفظ كلام النموذج حتى كي يفشل الإلغاء)\nconst CANCEL_CLAIM = /(تم|تمّ)\\s*(ال)?إلغاء|(ألغيت|لغيت|ألغيتلك|لغيتلك|ألغيناه|لغيناه)|(موعدك|الموعد)\\s*(ملغى|ملغي|تلغى|تلغا|راه ملغي)|\\bannul(é|ée|és|ées)(?![a-z])/i;\nconst upAppts = ctx.patient_appts || [];\nif (out.action === 'none' && upAppts.length && CANCEL_CLAIM.test(out.reply || '')) {\n  const hit = upAppts.find((a) => out.reply.includes(a.time) || out.reply.includes(a.date)) || (upAppts.length === 1 ? upAppts[0] : null);\n  if (hit) {\n    out.reply = FR\n      ? `Votre rendez-vous du ${hit.date} à ${hit.time} est toujours enregistré. Voulez-vous l'annuler ?`\n      : `موعدك ${dayName(hit.date)} ${hit.date} على ${hit.time} مازال مسجّل. حاب نلغيه؟`;\n  }\n}\n// الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)\nconst GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);\nconst words = cleanText(ctx.user_text, 200).toLowerCase().replace(/[^\\p{L}\\p{N}\\s]/gu, ' ').split(/\\s+/).filter(Boolean);\nconst onlyGreeting = !ctx.voice_in && ctx.kind === 'text' && words.length > 0 && words.length <= 7 && words.every((w) => GREET_WORDS.has(w));\nif (onlyGreeting && out.action === 'none') {\n  const st = ctx.settings || {};\n  const hello = words.some((w) => /^(السلام|سلام|salam|slm|salem|salamo)$/.test(w)) ? 'وعليكم السلام' : (words.some((w) => /^(bonjour|bjr|salut|bonsoir|bsr)$/.test(w)) ? 'Bonjour' : 'أهلا وسهلا');\n  const who = [st.clinic_name, st.specialty || st.doctor_name].filter(Boolean).join(' — ');\n  const next = (ctx.patient_appts || [])[0];\n  const files = ctx.patient_files || [];\n  const nm = files.length === 1 ? ' ' + cleanText(files[0].name, 30).split(' ')[0] : '';\n  out.reply = (FR || hello === 'Bonjour')\n    ? (next ? `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\\nVous avez un rendez-vous le ${next.date} à ${next.time}. Voulez-vous le modifier ou l'annuler ?` : `Bonjour 👋 Bienvenue${nm} à ${who || 'la clinique'}.\\nVous voulez prendre un rendez-vous, ou une information sur les prix et horaires ?`)\n    : next\n    ? `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\\nعندك موعد ${dayName(next.date)} ${next.date} على ${next.time}. حاب تبدّلو، تلغيه، ولا حاجة أخرى؟`\n    : `${hello} 👋 مرحبا بيك${nm} في ${who || 'العيادة'}.\\nواش حاب: نحجزلك موعد، ولا تسقسي على الأسعار والأوقات؟`;\n  out.image = '';\n}\nout.image_url = (ctx.images || {})[out.image || ''] || '';\nout.status_items = out.status_items || [];\nreturn [{ json: out }];\n"
       },
-      "id": "6870ddd5-cb39-4e5a-85c3-429de20b6783",
+      "id": "e591bad4-71b3-4e59-8c59-bdf58592d557",
       "name": "8. التحقق من الرد",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -697,7 +697,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "620f4e91-3536-4cfe-a62f-9ad7ac9bf623",
+                    "id": "b7dd5b7b-e553-4a15-8e85-d2843aa79f4d",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "book",
                     "operator": {
@@ -706,7 +706,7 @@
                     }
                   },
                   {
-                    "id": "4881c705-2155-4290-8693-295948a55f5b",
+                    "id": "2d89cc9b-f774-4a17-bc3a-cac72d18a0c5",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "reschedule",
                     "operator": {
@@ -730,7 +730,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "65be0aa7-d354-4199-82ea-bbf929051205",
+                    "id": "ae42f546-bfd2-4ff2-8e1a-19033c8d5b2b",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "cancel",
                     "operator": {
@@ -754,7 +754,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "641ba777-fe37-481a-bac8-ef7a1cec62e3",
+                    "id": "45f833e4-5158-4ba7-aa4d-4f8d91ffc412",
                     "leftValue": "={{ $json.action }}",
                     "rightValue": "handoff",
                     "operator": {
@@ -775,7 +775,7 @@
           "renameFallbackOutput": "رد فقط"
         }
       },
-      "id": "d331e59a-5a85-4c8a-8957-f61d3a9ae701",
+      "id": "af8e85bd-b38b-4c00-9c40-b32d85848849",
       "name": "9. نوع الإجراء",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -810,7 +810,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "d8381ab5-5388-439e-bf3b-d83d718126ba",
+      "id": "2dd58635-de0d-49eb-9185-01e2551a2140",
       "name": "9أ. تسجيل الموعد",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -837,7 +837,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "cacb8b8a-cfc2-4313-8baf-82f770ac6df3",
+      "id": "9fdf906c-7129-448b-bb28-e6333fe9ff80",
       "name": "9ب. إعادة قراءة المواعيد",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -856,7 +856,7 @@
       "parameters": {
         "jsCode": "// ===== مكتبة مشتركة (تُنسخ تلقائياً داخل عُقد الكود) =====\nconst AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];\nconst COL = {\n  id: 'رقم_الحجز', date: 'التاريخ', time: 'الساعة', name: 'اسم_المريض', phone: 'الهاتف',\n  service: 'الخدمة', status: 'الحالة', created: 'تاريخ_التسجيل', notes: 'ملاحظات',\n  channel: 'القناة', chat: 'معرف_المحادثة',\n};\nconst ACTIVE = 'مؤكد';\nconst CHANNEL = 'مسنجر';\n\nfunction normAr(s) { return String(s || '').trim().replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه'); }\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', {\n    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  const hour = p.hour === '24' ? '00' : p.hour;\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${hour}:${p.minute}`, minutes: Number(hour) * 60 + Number(p.minute) };\n}\nfunction addDays(dateStr, n) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);\n}\nfunction weekdayIdx(dateStr) {\n  const [y, m, d] = dateStr.split('-').map(Number);\n  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();\n}\nfunction toMin(t) {\n  const m = /^(\\d{1,2})[:h.](\\d{2})/.exec(String(t || '').trim());\n  return m ? Number(m[1]) * 60 + Number(m[2]) : null;\n}\nfunction fromMin(n) { return String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }\nfunction normTime(t) { const n = toMin(t); return n == null ? String(t ?? '').trim() : fromMin(n); }\nfunction normDate(s) {\n  s = String(s ?? '').trim();\n  let m = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(s);\n  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;\n  m = /^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})$/.exec(s); // صيغة جزائرية يوم/شهر/سنة\n  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;\n  return s;\n}\nfunction normPhone(p) {\n  let d = String(p ?? '').replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = d.slice(2);\n  if (d.startsWith('213')) d = '0' + d.slice(3);\n  return d;\n}\nfunction validPhone(p) { return /^0[2-7]\\d{7,8}$/.test(normPhone(p)); }\nfunction cleanText(s, max) { return String(s ?? '').replace(/[\\r\\n\\t]+/g, ' ').replace(/[{}]/g, '').trim().slice(0, max); }\nfunction dayName(date) { return AR_DAYS[weekdayIdx(date)]; }\nfunction slotKey(date, time) { return normDate(date) + ' ' + normTime(time); }\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\n\n// صفوف عقدة Google Sheets → كائنات (نتجاهل العنصر الفارغ الناتج عن Always Output Data)\nfunction sheetRows(items) {\n  return (items || []).map((i) => i.json || {}).filter((r) => r && Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\n\n// ورقة Clinic: إعدادات + خدمات + صور\nfunction parseClinic(rows) {\n  const settings = {}; const services = []; const images = {};\n  for (const r of rows) {\n    const type = normAr(r['النوع']); const name = str(r['الاسم']); const value = str(r['القيمة']);\n    if (!name) continue;\n    if (type === normAr('إعداد')) settings[name] = value;\n    else if (type === normAr('خدمة')) services.push({ name, price: value, notes: str(r['الشرح']) });\n    else if (type === normAr('صورة') && /^https?:\\/\\//.test(value)) images[name] = value;\n  }\n  return { settings, services, images };\n}\n\n// حساب الأوقات المتاحة انطلاقاً من إعدادات العيادة والمواعيد المؤكدة\nfunction computeFreeSlots(settings, appts, now) {\n  const days = String(settings.working_days || '').split(/[,،\\s]+/).map(normAr).filter(Boolean);\n  const open = toMin(settings.open_time) ?? 8 * 60;\n  const close = toMin(settings.close_time) ?? 16 * 60;\n  const bs = toMin(settings.break_start);\n  const be = toMin(settings.break_end);\n  const step = Math.max(5, parseInt(settings.slot_minutes, 10) || 30);\n  const ahead = Math.min(30, Math.max(1, parseInt(settings.days_ahead, 10) || 7));\n  const notice = Math.max(0, parseInt(settings.min_notice_minutes, 10) || 60);\n  const closed = new Set(String(settings.closed_dates || '').split(/[,،\\s]+/).map(normDate).filter(Boolean));\n  const taken = new Set(appts.filter((a) => str(a[COL.status]) === ACTIVE).map((a) => slotKey(a[COL.date], a[COL.time])));\n  const out = [];\n  for (let i = 0; i < ahead; i++) {\n    const date = addDays(now.date, i);\n    const day = dayName(date);\n    if (days.length && !days.includes(normAr(day))) continue;\n    if (closed.has(date)) continue;\n    const times = [];\n    for (let t = open; t + step <= close; t += step) {\n      if (bs != null && be != null && t < be && t + step > bs) continue;\n      if (i === 0 && t < now.minutes + notice) continue;\n      const tm = fromMin(t);\n      if (!taken.has(date + ' ' + tm)) times.push(tm);\n    }\n    if (times.length) out.push({ date, day, times });\n  }\n  return out;\n}\nfunction firstSlots(free, n) {\n  const res = [];\n  for (const d of free) for (const t of d.times) { if (res.length < n) res.push(`${d.day} ${d.date} على ${t}`); }\n  return res;\n}\n\n// ===== منطق العقدة =====\n// 10. فحص التعارض بعد التسجيل: إذا حجز مريضان نفس الوقت في نفس اللحظة،\n// يفوز صاحب السطر الأسبق في الجدول، والآخر يُلغى موعده ويُقترح عليه وقت آخر.\nconst v = $('8. التحقق من الرد').first().json;\nconst ctx = $('6. تجهيز السياق').first().json;\nconst items = $input.all();\nconst FR = ctx.lang === 'fr';\nconst unknown = items.some((i) => i.json && i.json.error);\nconst rows = unknown ? [] : sheetRows(items).sort((a, b) => (a.row_number || 0) - (b.row_number || 0));\n\nconst mine = rows.filter((r) => str(r[COL.id]) === v.booking_id);\nconst updates = [];\nlet finalReply;\nlet outcome;\n\nif (unknown) {\n  outcome = 'unknown'; // تعذّر التأكد: لا نَعِد المريض بشيء غير مؤكد\n  finalReply = FR ? 'Désolé 🙏 un souci technique m\\'empêche de vérifier votre rendez-vous. La clinique vous appellera pour confirmer.' : 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نتأكد من تسجيل موعدك. العيادة تعيطلك باش تأكدلك.';\n} else if (!mine.length) {\n  outcome = 'missing';\n  finalReply = FR ? 'Désolé 🙏 le rendez-vous n\\'a pas été enregistré (souci technique). Renvoyez-moi votre message dans une minute.' : 'سمحلي 🙏 الموعد ما تسجّلش بسبب مشكل تقني. عاود ابعثلي بعد دقيقة.';\n} else {\n  const slotRows = rows.filter((r) => str(r[COL.status]) === ACTIVE && slotKey(r[COL.date], r[COL.time]) === v.date + ' ' + v.time);\n  const winner = slotRows[0];\n  if (winner && str(winner[COL.id]) === v.booking_id) {\n    outcome = 'booked';\n    finalReply = v.reply;\n    if (v.action === 'reschedule') {\n      const old = rows.find((r) => str(r[COL.id]) === v.old_booking_id && str(r[COL.status]) === ACTIVE);\n      if (old) updates.push({ [COL.id]: v.old_booking_id, [COL.status]: 'ملغى - تم التغيير' });\n    }\n  } else {\n    outcome = 'conflict';\n    updates.push({ [COL.id]: v.booking_id, [COL.status]: 'ملغى - تعارض' });\n    const others = rows.filter((r) => str(r[COL.id]) !== v.booking_id);\n    const free = computeFreeSlots(ctx.settings, others, nowParts(ctx.timezone || 'Africa/Algiers'));\n    const sug = firstSlots(free, 4);\n    finalReply = FR\n      ? 'Désolé 🙏 ce créneau vient d\\'être pris par un autre patient. ' + (sug.length ? 'Créneaux libres :\\n' + sug.map((s) => '• ' + s).join('\\n') + '\\nLequel vous convient ?' : 'Plus de créneaux libres pour le moment.') + (v.action === 'reschedule' ? '\\n(Votre ancien rendez-vous reste valable.)' : '')\n      : 'سمحلي 🙏 هذا الوقت حجزو مريض آخر قبل لحظات. '\n      + (sug.length ? 'الأوقات الفارغة القريبة:\\n' + sug.map((s) => '• ' + s).join('\\n') + '\\nواش من وقت يناسبك؟' : 'ماكانش أوقات فارغة دُرك.')\n      + (v.action === 'reschedule' ? '\\n(موعدك القديم مازال كيما هو.)' : '');\n  }\n}\nreturn [{ json: { outcome, final_reply: finalReply, status_items: updates } }];\n"
       },
-      "id": "4d379dda-89bd-4d51-9900-b6a662cad135",
+      "id": "3e39060f-d047-431b-9d3a-0e936c628e87",
       "name": "10. فحص التعارض",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -876,7 +876,7 @@
           },
           "conditions": [
             {
-              "id": "e39887c6-73c2-4c48-8eba-88e996627114",
+              "id": "334a7405-fcf4-49d2-92ef-03b0b634c123",
               "leftValue": "={{ $json.status_items.length }}",
               "rightValue": 0,
               "operator": {
@@ -889,7 +889,7 @@
         },
         "options": {}
       },
-      "id": "4ff20d63-0bbb-43c0-8329-094555db4529",
+      "id": "1f44fa32-3328-4ba5-99ee-5fde21908ab2",
       "name": "تعديلات مطلوبة؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -902,7 +902,7 @@
       "parameters": {
         "jsCode": "// تحويل قائمة التعديلات إلى عناصر (عنصر لكل موعد) لعقدة Google Sheets\nreturn ($input.first().json.status_items || []).map((x) => ({ json: x }));\n"
       },
-      "id": "4060e5ad-ee96-46ce-a21b-1ab7ca83baa8",
+      "id": "f00fbf4d-fc35-4313-bc47-5db8a8f95195",
       "name": "تجهيز التعديلات",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -938,7 +938,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "d8b02536-0e53-45f1-9fd0-9e4a393f4e07",
+      "id": "67af4dd8-cb80-4784-805a-8c6acb4f3ffc",
       "name": "9ج. تحديث حالة المواعيد",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -977,7 +977,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "c702af65-2c1b-4996-a983-2cb83472be98",
+      "id": "6e6b51f5-d959-4754-8398-6000e6ee2ddf",
       "name": "9د. تسجيل طلب التواصل",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -994,7 +994,7 @@
       "parameters": {
         "jsCode": "const quota = $input.all().some((i) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(String((i.json && i.json.error) || '')));\nreturn [{ json: { retry: quota } }];"
       },
-      "id": "358dde3e-9953-456a-81d5-19541eef9724",
+      "id": "47d0dec6-9a21-48f4-94cd-d224892cbd0e",
       "name": "⏳ تسجيل: خطأ حدّ؟",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1014,7 +1014,7 @@
           },
           "conditions": [
             {
-              "id": "9b06cfd7-f83b-42b0-8ebe-4453dfd447ae",
+              "id": "0b1e8856-bc99-4473-9622-daa3c20d7299",
               "leftValue": "={{ $json.retry && $runIndex < 3 }}",
               "rightValue": "",
               "operator": {
@@ -1028,7 +1028,7 @@
         },
         "options": {}
       },
-      "id": "4ceaaf23-a6b2-4b7f-96d2-0001baab4402",
+      "id": "21aa872f-fc48-4ebe-b05f-fe45a349c3b8",
       "name": "⏳ تسجيل: نعاود؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1042,7 +1042,7 @@
         "amount": 20,
         "unit": "seconds"
       },
-      "id": "29ecbdd8-d042-4e79-bf09-997684858cea",
+      "id": "53bc2e67-0f47-4014-b9b3-3654d35badbf",
       "name": "⏳ تسجيل: نستناو 20 ثانية",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -1055,7 +1055,7 @@
       "parameters": {
         "jsCode": "return [{ json: $('8. التحقق من الرد').first().json }];"
       },
-      "id": "50b9ff05-3f62-45e9-a672-6812d1155660",
+      "id": "a0e7342c-0615-4663-9fce-2287d29ebfeb",
       "name": "⏳ تسجيل: نفس البيانات",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1068,7 +1068,7 @@
       "parameters": {
         "jsCode": "const quota = $input.all().some((i) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(String((i.json && i.json.error) || '')));\nreturn [{ json: { retry: quota } }];"
       },
-      "id": "64d4e545-26dd-4bfa-a61b-52eb9bde318b",
+      "id": "ebb16ad9-429c-4f0b-8d3d-8f631dbc4ce5",
       "name": "⏳ تعديل: خطأ حدّ؟",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1088,7 +1088,7 @@
           },
           "conditions": [
             {
-              "id": "4aff561d-e623-4aa8-8933-42ace3c52514",
+              "id": "142c0763-742d-4aa2-ae1c-6a213aa938b5",
               "leftValue": "={{ $json.retry && $runIndex < 3 }}",
               "rightValue": "",
               "operator": {
@@ -1102,7 +1102,7 @@
         },
         "options": {}
       },
-      "id": "83ad8a12-bc87-40c7-8b80-378b2caed7f6",
+      "id": "a8b77d44-091d-4eea-acf8-b688f307cf1a",
       "name": "⏳ تعديل: نعاود؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1116,7 +1116,7 @@
         "amount": 20,
         "unit": "seconds"
       },
-      "id": "c6d02713-8e3a-42fe-b4c6-08c6744dbaef",
+      "id": "5eca8111-abc0-4d94-bd37-e489ea3ea2c0",
       "name": "⏳ تعديل: نستناو 20 ثانية",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -1129,7 +1129,7 @@
       "parameters": {
         "jsCode": "return $('تجهيز التعديلات').all().map((i) => ({ json: i.json }));"
       },
-      "id": "9db4cfec-a74d-4eb8-8d15-72463ca9678e",
+      "id": "b9116219-00fe-4ade-887b-cd97f48b324a",
       "name": "⏳ تعديل: نفس البيانات",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1142,7 +1142,7 @@
       "parameters": {
         "jsCode": "const quota = $input.all().some((i) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(String((i.json && i.json.error) || '')));\nreturn [{ json: { retry: quota } }];"
       },
-      "id": "15fd6a7b-cd62-4d1b-a6b7-1bbe8a73b45a",
+      "id": "8dde48aa-082f-4be1-a7bc-9429895b402c",
       "name": "⏳ تواصل: خطأ حدّ؟",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1162,7 +1162,7 @@
           },
           "conditions": [
             {
-              "id": "7ee8de44-5525-4b78-b813-d0a4462d14d9",
+              "id": "411cc764-cbc8-48a2-9cf3-78150813bf20",
               "leftValue": "={{ $json.retry && $runIndex < 3 }}",
               "rightValue": "",
               "operator": {
@@ -1176,7 +1176,7 @@
         },
         "options": {}
       },
-      "id": "14817f5e-4e7b-491a-aafd-9090fcbe8b8a",
+      "id": "d20b4470-83d9-4606-bf7d-e0d2c3b5eb21",
       "name": "⏳ تواصل: نعاود؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1190,7 +1190,7 @@
         "amount": 20,
         "unit": "seconds"
       },
-      "id": "d4e5ee00-d70c-44ab-b850-dc166b18e949",
+      "id": "dd9347e5-6d61-4f08-ab10-a0ac473724ff",
       "name": "⏳ تواصل: نستناو 20 ثانية",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -1203,7 +1203,7 @@
       "parameters": {
         "jsCode": "return [{ json: $('8. التحقق من الرد').first().json }];"
       },
-      "id": "3b0d17dc-6dea-4ae2-bf19-7d77c445e63e",
+      "id": "2546faf8-e9cd-4549-b1a4-91e8a8b23519",
       "name": "⏳ تواصل: نفس البيانات",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1216,7 +1216,7 @@
       "parameters": {
         "jsCode": "// تجهيز ملف المريض في الخلفية: يُنشأ أو يُحدَّث فقط بعد تأكيد الحجز\nconst c = $input.first().json;\nif (c.outcome !== 'booked') return [];\nconst v = $('8. التحقق من الرد').first().json;\nconst ctx = $('6. تجهيز السياق').first().json;\nconst norm = (s) => String(s || '').trim().replace(/\\s+/g, ' ').replace(/[أإآ]/g, 'ا').replace(/ة$/, 'ه').toLowerCase();\nconst phone = String(v['الهاتف'] || '');\nconst name = String(v['اسم_المريض'] || '');\nconst existing = (ctx.patient_files || []).find((f) => f.phone === phone && norm(f.name) === norm(name));\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst id = existing ? existing.id : 'P' + ctx.now.date.replace(/-/g, '').slice(2) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();\nreturn [{\n  json: {\n    'رقم_الملف': id,\n    'الاسم': name,\n    'الهاتف': phone,\n    'القناة': 'مسنجر',\n    'معرف_المحادثة': ctx.psid,\n    'تاريخ_الإنشاء': existing && existing.created ? existing.created : stamp,\n    'آخر_موعد': `${v['التاريخ']} ${v['الساعة']}`,\n    'عدد_المواعيد': String((existing ? existing.count : 0) + (v.action === 'reschedule' ? 0 : 1)),\n  },\n}];\n"
       },
-      "id": "ce3137ab-f594-4b23-b2f2-c16d42fa3206",
+      "id": "44eb2d74-a8d2-445d-a35c-baac96919cc2",
       "name": "تجهيز ملف المريض",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1252,7 +1252,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "cfcc7560-35d4-421e-abf5-546b23473c7f",
+      "id": "1e71ffa0-89ec-48ca-a6dc-911a55ac155a",
       "name": "9هـ. حفظ ملف المريض",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -1269,7 +1269,7 @@
       "parameters": {
         "jsCode": "const quota = $input.all().some((i) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(String((i.json && i.json.error) || '')));\nreturn [{ json: { retry: quota } }];"
       },
-      "id": "c9253da1-4832-4dad-b737-64aeaf1708e8",
+      "id": "9401070d-0110-4ae3-9bd2-b40704c9b0c6",
       "name": "⏳ ملف: خطأ حدّ؟",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1289,7 +1289,7 @@
           },
           "conditions": [
             {
-              "id": "1a2109bc-d546-4671-afdf-4139dd5d86c8",
+              "id": "c4ae6b2e-6902-4cae-b52b-ba3ba0768ae3",
               "leftValue": "={{ $json.retry && $runIndex < 3 }}",
               "rightValue": "",
               "operator": {
@@ -1303,7 +1303,7 @@
         },
         "options": {}
       },
-      "id": "58186c82-8def-4f0f-bd7c-8a0b0b6e83bc",
+      "id": "8c77a133-84bf-4dec-9d1e-bc72b104359b",
       "name": "⏳ ملف: نعاود؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1317,7 +1317,7 @@
         "amount": 20,
         "unit": "seconds"
       },
-      "id": "c68217b9-4b21-4502-8145-b16099fec965",
+      "id": "50530126-a8f0-4e32-9457-6fa4b75039c3",
       "name": "⏳ ملف: نستناو 20 ثانية",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -1330,7 +1330,7 @@
       "parameters": {
         "jsCode": "return $('تجهيز ملف المريض').all().map((i) => ({ json: i.json }));"
       },
-      "id": "9c7c4bd5-0b71-4a54-9543-b18c237e534f",
+      "id": "0ff7a142-3390-411c-bf4e-f008624f9ed7",
       "name": "⏳ ملف: نفس البيانات",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1343,7 +1343,7 @@
       "parameters": {
         "jsCode": "// 11. تجهيز الإرسال: النص النهائي + صورة (إن وُجدت) + هل نرد بالصوت؟\nconst m = $('6. تجهيز السياق').first().json;\nconst v = $('8. التحقق من الرد').first().json;\nconst c = $('10. فحص التعارض');\nconst conflict = c.isExecuted ? c.first().json : null;\nlet text = String(conflict ? conflict.final_reply : v.reply);\n\n// إذا فشل تحديث حالة موعد في الجدول (بعد كل المحاولات)، لا نرسل للمريض شيئاً غير صحيح\nconst upd = $('9ج. تحديث حالة المواعيد');\nconst updFailed = upd.isExecuted && upd.all().some((i) => i.json && i.json.error);\nconst FR = m.lang === 'fr';\nif (updFailed) {\n  if (v.action === 'cancel') text = FR ? 'Désolé 🙏 un souci technique m\\'empêche d\\'annuler maintenant. Réessayez dans une minute ou appelez la clinique.' : 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نلغي موعدك دُرك. عاود بعد دقيقة ولا عيّط للعيادة.';\n  else if (conflict && conflict.outcome === 'conflict') text = FR ? 'Désolé 🙏 un souci technique m\\'empêche de vérifier votre rendez-vous. La clinique vous appellera pour confirmer.' : 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نتأكد من تسجيل موعدك. العيادة تعيطلك باش تأكدلك.';\n  else if (v.action === 'reschedule') text += FR ? '\\n(Je n\\'ai pas pu annuler l\\'ancien rendez-vous, la clinique vous appellera.)' : '\\n(ملاحظة: ما قدرتش نلغي موعدك القديم وحدي، العيادة تعيطلك.)';\n}\nconst voiceOn = ['true', 'yes', 'نعم', '1'].includes(String(m.voice_replies || '').trim().toLowerCase());\nreturn [{\n  json: {\n    psid: m.psid,\n    final_text: text.slice(0, 1900),\n    image_url: conflict && conflict.outcome !== 'booked' ? '' : (v.image_url || ''),\n    voice: Boolean(m.voice_in && voiceOn),\n    tts_text: text.replace(/[•*_#]/g, '').slice(0, 700),\n    tts_model: m.tts_model,\n    tts_voice: m.tts_voice,\n  },\n}];\n"
       },
-      "id": "d165e949-d9a8-4bd9-bee7-48e24d23fae3",
+      "id": "93972a9e-c4ca-4eb2-bd93-9ed6478fb2b6",
       "name": "11. تجهيز الإرسال",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1364,7 +1364,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }) }}"
         }
       },
-      "id": "53a819f9-23c2-4200-9f83-f81a8b3ef9c1",
+      "id": "1439bad1-0a26-4db1-99e1-3ceddbc2dbd5",
       "name": "12أ. إرسال النص",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -1388,7 +1388,7 @@
           },
           "conditions": [
             {
-              "id": "5548d88c-cf63-4d90-bcc8-aa430b946391",
+              "id": "30aa0bf8-1704-496e-abaf-c38aa9f99c70",
               "leftValue": "={{ $('11. تجهيز الإرسال').first().json.image_url }}",
               "rightValue": "",
               "operator": {
@@ -1402,7 +1402,7 @@
         },
         "options": {}
       },
-      "id": "8eb76496-6bef-4d5e-b978-2d2b9dd646c5",
+      "id": "fd864b58-0fde-4ff6-8c81-0c8c09564221",
       "name": "صورة؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1422,7 +1422,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('11. تجهيز الإرسال').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('11. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }) }}"
         }
       },
-      "id": "da33e5b2-d9d2-4c22-94b9-cd337ddde8b9",
+      "id": "8a0dccd9-fc30-47cb-a0fd-7941f7c0f7a9",
       "name": "12ب. إرسال الصورة",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -1443,7 +1443,7 @@
           },
           "conditions": [
             {
-              "id": "76b148b3-19f3-437e-9557-d00a9cd0dee0",
+              "id": "f9a33bbe-ddb2-47b0-b8a9-dc2e923a0e26",
               "leftValue": "={{ $('11. تجهيز الإرسال').first().json.voice }}",
               "rightValue": "",
               "operator": {
@@ -1457,7 +1457,7 @@
         },
         "options": {}
       },
-      "id": "982dd88d-7c9d-4a55-927b-4ecc3c9e1563",
+      "id": "b82aab49-6898-4199-bc93-ce5c71c29f19",
       "name": "رد صوتي؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1479,7 +1479,7 @@
           "timeout": 30000
         }
       },
-      "id": "4cd7684c-4dd0-4613-adfc-0aca9d80157b",
+      "id": "d793cc34-30fd-4a55-9561-be6875e910d5",
       "name": "13أ. تحويل الرد إلى صوت",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -1493,7 +1493,7 @@
       "parameters": {
         "jsCode": "// 13ب. تحويل الصوت الخام من Gemini (PCM) إلى ملف WAV يقبله مسنجر\nconst parts = $input.first().json.candidates?.[0]?.content?.parts || [];\nconst part = parts.find((p) => p.inlineData && p.inlineData.data);\nif (!part) return []; // لا يوجد صوت: نكتفي بالرد المكتوب\nconst mime = String(part.inlineData.mimeType || '');\nconst pcm = Buffer.from(part.inlineData.data, 'base64');\nif (/wav|mpeg|mp3|ogg/.test(mime)) return [{ json: { wav_b64: part.inlineData.data } }];\nconst rate = Number((/rate=(\\d+)/.exec(mime) || [])[1]) || 24000;\nconst h = Buffer.alloc(44);\nh.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8);\nh.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);\nh.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34);\nh.write('data', 36); h.writeUInt32LE(pcm.length, 40);\nreturn [{ json: { wav_b64: Buffer.concat([h, pcm]).toString('base64') } }];\n"
       },
-      "id": "d0597847-043a-48b6-be88-0269b6396438",
+      "id": "cd91d683-fae1-4ae5-994b-8bc260328d34",
       "name": "13ب. تجهيز ملف الصوت",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1512,7 +1512,7 @@
           "mimeType": "audio/wav"
         }
       },
-      "id": "166afa8a-d570-4556-9f22-de961d139a7a",
+      "id": "8b8d222b-88ef-4e5c-b170-97bb4083d383",
       "name": "13ج. ملف WAV",
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.1,
@@ -1534,7 +1534,7 @@
         "sendBinaryData": true,
         "binaryPropertyName": "filedata:data"
       },
-      "id": "5b9aee30-1aac-486a-880c-dafbff77de80",
+      "id": "9374e1d6-ed02-47cd-b663-0535cc243a24",
       "name": "13د. إرسال الصوت",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,

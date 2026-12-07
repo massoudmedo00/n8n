@@ -9,13 +9,33 @@ let rawText = '';
 if (!inp.error) {
   rawText = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');
   const cleaned = rawText.replace(/```(?:json)?/gi, '').trim();
+  const mm = cleaned.match(/\{[\s\S]*\}/);
+  const body = mm ? mm[0] : cleaned;
+  // Gemini ساعات يحط سطر جديد خام وسط النص ولا وسط اسم المفتاح ("\npatient_phone") → نصلّحو قبل القراءة
+  let fixed = ''; let inStr = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inStr && ch === '\\') { fixed += ch + (body[i + 1] || ''); i++; continue; }
+    if (ch === '"') inStr = !inStr;
+    if (inStr && (ch === '\n' || ch === '\r' || ch === '\t')) { fixed += ch === '\t' ? ' ' : '\\n'; continue; }
+    fixed += ch;
+  }
   try {
-    const mm = cleaned.match(/\{[\s\S]*\}/);
-    ai = JSON.parse(mm ? mm[0] : cleaned);
+    const o = JSON.parse(fixed);
+    ai = o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/\s/g, ''), v])) : o;
   } catch (e) {
-    // JSON مكسور: نحاول نستخرج الرد على الأقل
-    const r = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(cleaned);
-    if (r) { try { ai = { reply: JSON.parse('"' + r[1] + '"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }
+    // JSON مكسور: نستخرجو كل حقل وحدو
+    const get = (k) => {
+      const r = new RegExp('"(?:\\s|\\\\n)*' + k + '(?:\\s|\\\\n)*"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(fixed);
+      if (!r) return '';
+      try { return JSON.parse('"' + r[1] + '"'); } catch (e2) { return r[1]; }
+    };
+    const reply = get('reply');
+    if (reply) {
+      ai = { reply };
+      ['action', 'date', 'time', 'patient_name', 'patient_phone', 'service', 'booking_id', 'reason', 'image'].forEach((k) => { ai[k] = get(k); });
+      if (!ai.action) ai.action = 'none';
+    }
   }
 }
 
@@ -105,6 +125,17 @@ if (out.action === 'book' || out.action === 'reschedule') {
 const CLAIM = /(تم|تمّ)\s*(تأكيد|تسجيل|الحجز)|موعدك\s*(مقبوض|محجوز|مؤكد|مأكد|مسجل|مسجّل|تأكد|تسجّل|تسجل)|(حجزتلك|سجلتلك|سجّلتلك|أكدتلك|اكدتلك)/;
 if (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {
   out.reply = FR ? 'Désolé 🙏 le rendez-vous n\'est pas encore enregistré. Il me faut : nom et prénom, numéro de téléphone (10 chiffres), le jour et l\'heure. ' + suggestTxt : 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;
+}
+// حماية: النموذج ما يقولش "تلغى موعدك" والموعد مازال مسجّل (الذاكرة تحفظ كلام النموذج حتى كي يفشل الإلغاء)
+const CANCEL_CLAIM = /(تم|تمّ)\s*(ال)?إلغاء|(ألغيت|لغيت|ألغيتلك|لغيتلك|ألغيناه|لغيناه)|(موعدك|الموعد)\s*(ملغى|ملغي|تلغى|تلغا|راه ملغي)|\bannul(é|ée|és|ées)(?![a-z])/i;
+const upAppts = ctx.patient_appts || [];
+if (out.action === 'none' && upAppts.length && CANCEL_CLAIM.test(out.reply || '')) {
+  const hit = upAppts.find((a) => out.reply.includes(a.time) || out.reply.includes(a.date)) || (upAppts.length === 1 ? upAppts[0] : null);
+  if (hit) {
+    out.reply = FR
+      ? `Votre rendez-vous du ${hit.date} à ${hit.time} est toujours enregistré. Voulez-vous l'annuler ?`
+      : `موعدك ${dayName(hit.date)} ${hit.date} على ${hit.time} مازال مسجّل. حاب نلغيه؟`;
+  }
 }
 // الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)
 const GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);
