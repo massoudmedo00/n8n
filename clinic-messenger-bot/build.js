@@ -156,12 +156,12 @@ add('7. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [2200
   needsFallback: true,
   options: { systemMessage: '=' + src('system_prompt.txt') + '\n{{ $json.context }}' },
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
-// نماذج المحادثة عبر OpenRouter (مجانية). الاحتياطي يُستعمل تلقائياً إذا فشل الأساسي.
-add('OpenRouter: Nemotron Ultra (أساسي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2140, 640], {
-  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.5, maxTokens: 700, timeout: 45000, maxRetries: 1 },
+// النموذج الأساسي Gemini، والاحتياطي OpenRouter المجاني يُستعمل تلقائياً إذا فشل الأساسي.
+add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2140, 640], {
+  modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.5, maxOutputTokens: 700 },
 });
-add('OpenRouter: ERNIE (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2480, 640], {
-  model: 'baidu/ernie-5.5-flash-preview:free', options: { temperature: 0.5, maxTokens: 700, timeout: 45000, maxRetries: 1 },
+add('OpenRouter: Nemotron (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2480, 640], {
+  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.5, maxTokens: 700, timeout: 30000, maxRetries: 1 },
 });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [2300, 640], {
   sessionIdType: 'customKey', sessionKey: '={{ $json.psid }}', contextWindowLength: 10,
@@ -214,8 +214,8 @@ add('13أ. تحويل الرد إلى صوت', 'n8n-nodes-base.httpRequest', 4.2
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi',
   sendBody: true, specifyBody: 'json',
   jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: ${SP}.tts_voice } } } } }) }}`,
-  options: { timeout: 60000 },
-}, { retryOnFail: true, maxTries: 2, waitBetweenTries: 3000, onError: 'continueErrorOutput' });
+  options: { timeout: 30000 },
+}, { onError: 'continueErrorOutput' });
 add('13ب. تجهيز ملف الصوت', 'n8n-nodes-base.code', 2, [5520, 300], { jsCode: src('n13_wav.js') });
 add('13ج. ملف WAV', 'n8n-nodes-base.convertToFile', 1.1, [5740, 300], {
   operation: 'toBinary', sourceProperty: 'wav_b64', binaryPropertyName: 'data',
@@ -247,8 +247,8 @@ const connections = {
   '5ب. قراءة المواعيد': { main: m('5ج. قراءة ملفات المرضى', 'رد: عطل تقني') },
   '5ج. قراءة ملفات المرضى': { main: m('6. تجهيز السياق') },
   '6. تجهيز السياق': { main: m('7. المساعد الذكي') },
-  'OpenRouter: Nemotron Ultra (أساسي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
-  'OpenRouter: ERNIE (احتياطي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
+  'Gemini (أساسي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
+  'OpenRouter: Nemotron (احتياطي)': { ai_languageModel: [[{ node: '7. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'ذاكرة المحادثة': { ai_memory: [[{ node: '7. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '7. المساعد الذكي': { main: m('8. التحقق من الرد', '8. التحقق من الرد') },
   '8. التحقق من الرد': { main: m('9. نوع الإجراء') },

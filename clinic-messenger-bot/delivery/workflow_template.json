@@ -1196,7 +1196,7 @@
         "nodeCredentialType": "googlePalmApi",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ($('⬇️ تحميل الصوت').item.binary && $('⬇️ تحميل الصوت').item.binary.data && $('⬇️ تحميل الصوت').item.binary.data.mimeType) || 'audio/ogg', data: $json.b64 } }, { text: 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]' } ] }], generationConfig: { temperature: 0, maxOutputTokens: 600 } }) }}",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: (((s) => s.substring(6, 11) === 'Z0eXA' ? 'video/mp4' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($json.b64 || '')) || ($('⬇️ تحميل الصوت').item.binary && $('⬇️ تحميل الصوت').item.binary.data && $('⬇️ تحميل الصوت').item.binary.data.mimeType) || 'audio/ogg', data: $json.b64 } }, { text: 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]' } ] }], generationConfig: { temperature: 0, maxOutputTokens: 600 } }) }}",
         "options": {
           "timeout": 40000
         }

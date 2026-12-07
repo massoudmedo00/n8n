@@ -95,10 +95,11 @@ add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
   options: { fallbackOutput: 'extra', renameFallbackOutput: 'نص' },
 });
 const download = { url: '={{ $json.att_url }}', options: { response: { response: { responseFormat: 'file' } }, timeout: 30000 } };
+const AUDIO_SNIFF = "(((s) => s.substring(6, 11) === 'Z0eXA' ? 'video/mp4' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($json.b64 || '')) || ";
 const gemini = (dl, mime, prompt, maxTok) => ({
   method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
-  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ($('${dl}').item.binary && $('${dl}').item.binary.data && $('${dl}').item.binary.data.mimeType) || '${mime}', data: $json.b64 } }, { text: '${prompt}' } ] }], generationConfig: { temperature: 0, maxOutputTokens: ${maxTok} } }) }}`,
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ${mime.startsWith('audio') ? AUDIO_SNIFF : ''}($('${dl}').item.binary && $('${dl}').item.binary.data && $('${dl}').item.binary.data.mimeType) || '${mime}', data: $json.b64 } }, { text: '${prompt}' } ] }], generationConfig: { temperature: 0, maxOutputTokens: ${maxTok} } }) }}`,
   options: { timeout: 40000 },
 });
 const geminiOut = () => ({ assignments: { assignments: [
@@ -130,11 +131,11 @@ add('6. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [1760
   promptType: 'define', text: '={{ $json.user_text }}', hasOutputParser: false, needsFallback: true,
   options: { systemMessage: '=' + src('system_prompt.txt') + '\n\n{{ $json.context }}' },
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
-add('OpenRouter: Nemotron Ultra (أساسي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [1700, 540], {
-  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.4, maxTokens: 700, timeout: 45000, maxRetries: 1 },
-}, { credentials: OR_CRED });
-add('OpenRouter: ERNIE (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2020, 540], {
-  model: 'baidu/ernie-5.5-flash-preview:free', options: { temperature: 0.4, maxTokens: 700, timeout: 45000, maxRetries: 1 },
+add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [1700, 540], {
+  modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
+}, { credentials: GEM_CRED });
+add('OpenRouter: Nemotron (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2020, 540], {
+  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.4, maxTokens: 700, timeout: 30000, maxRetries: 1 },
 }, { credentials: OR_CRED });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [1860, 540], {
   sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, contextWindowLength: 12,
@@ -205,8 +206,8 @@ const connections = {
   'قراءة أسعار التوصيل': { main: m('قراءة الطلبيات', 'رد: عطل تقني') },
   'قراءة الطلبيات': { main: m('5. تجهيز السياق', 'رد: عطل تقني') },
   '5. تجهيز السياق': { main: m('6. المساعد الذكي') },
-  'OpenRouter: Nemotron Ultra (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
-  'OpenRouter: ERNIE (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
+  'Gemini (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
+  'OpenRouter: Nemotron (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'ذاكرة المحادثة': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '6. المساعد الذكي': { main: m('7. التحقق من الرد', '7. التحقق من الرد') },
   '7. التحقق من الرد': { main: m('8. نوع الكتابة') },
