@@ -9,7 +9,10 @@ function makeDollar(runData) {
     return {
       isExecuted: !!items,
       first() { if (!items) throw new Error(`Node "${name}" hasn't been executed`); return items[0]; },
-      all() { if (!items) throw new Error(`Node "${name}" hasn't been executed`); return items; },
+      all(branch) {
+        if (branch === 1) return runData[name + '#1'] || [];
+        if (!items) throw new Error(`Node "${name}" hasn't been executed`); return items;
+      },
       get item() { return this.first(); },
     };
   };
@@ -92,14 +95,21 @@ class Engine {
     const runs = (runData.__runs ||= {});
     this.curRunIndex = runs[name] || 0;
     runs[name] = this.curRunIndex + 1;
-    let out; let outIndex = 0;
+    let out; let outIndex = 0; let errored = false;
     for (let attempt = 1; ; attempt++) {
       try { ({ out, outIndex } = await this.execType(node, items, runData)); break; } catch (err) {
         if (attempt < tries) { await sleep((node.waitBetweenTries || 1000) / 100); continue; }
-        if (node.onError === 'continueErrorOutput') { out = items.map(() => ({ json: { error: err.message } })); outIndex = 1; break; }
+        if (node.onError === 'continueErrorOutput') { out = items.map(() => ({ json: { error: err.message } })); outIndex = 1; errored = true; break; }
         if (node.onError === 'continueRegularOutput') { out = items.map(() => ({ json: { error: err.message } })); outIndex = 0; break; }
         err.message = `[${name}] ${err.message}`; throw err;
       }
+    }
+    // مثل n8n الحقيقي: خطأ على مخرج الأخطاء + alwaysOutputData → المخرج 0 يطلع عنصر فارغ تاني (المساران يخدمو)
+    if (errored) {
+      runData[name + '#1'] = out; runData[name] = out;
+      await this.next(name, 1, runData);
+      if (!node.alwaysOutputData) return;
+      out = [{ json: {} }]; outIndex = 0;
     }
     if ((!out || !out.length) && node.alwaysOutputData) out = [{ json: {} }];
     if (!out || !out.length) return;

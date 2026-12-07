@@ -1,4 +1,9 @@
 // 6. تجهيز السياق: معلومات العيادة + الأوقات المتاحة + مواعيد هذا المريض فقط
+// إذا فشلت قراءة الشيت، فرع «رد: عطل تقني» راه بعث رسالة الاعتذار → نحبسو هنا بلا ما نكمّلو (alwaysOutputData يطلّع عنصر فارغ)
+const readFailed = ['5أ. قراءة معلومات العيادة', '5ب. قراءة المواعيد'].some((n) => {
+  try { return $(n).all(1).length > 0; } catch (e) { return false; }
+});
+if (readFailed) return [];
 const m = $('4. نص الرسالة').first().json;
 const clinicRows = sheetRows($('5أ. قراءة معلومات العيادة').all());
 const appts = sheetRows($('5ب. قراءة المواعيد').all());

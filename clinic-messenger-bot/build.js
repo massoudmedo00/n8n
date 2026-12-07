@@ -140,7 +140,7 @@ add('🖼️ قراءة الصورة', '@n8n/n8n-nodes-langchain.googleGemini', 
   inputType: 'url', imageUrls: '={{ $json.att_url }}', simplify: true, options: { maxOutputTokens: 300 },
 }, { ...RETRY, maxTries: 3, onError: 'continueRegularOutput' });
 add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1320, 400], { jsCode: withLib('n4_text.js') });
-add('5أ. قراءة معلومات العيادة', 'n8n-nodes-base.googleSheets', 4.5, [1540, 400], sheetsRead('Clinic'), { ...RETRY, alwaysOutputData: true, onError: 'continueErrorOutput' });
+add('5أ. قراءة معلومات العيادة', 'n8n-nodes-base.googleSheets', 4.5, [1540, 400], sheetsRead('Clinic'), { ...RETRY, onError: 'continueErrorOutput' });
 add('5ب. قراءة المواعيد', 'n8n-nodes-base.googleSheets', 4.5, [1760, 400], sheetsRead('Appointments'), { ...RETRY, alwaysOutputData: true, executeOnce: true, onError: 'continueErrorOutput' });
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1760, 640],
   graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد دقيقة ولا عيّط للعيادة.' }) }`),

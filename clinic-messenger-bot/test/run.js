@@ -97,6 +97,19 @@ async function webhookSecurity() {
   ok(env.texts(psidOf(1)).length === 1, 'رسالة بتوقيع صحيح ← يرد البوت');
 }
 
+async function readOutage() {
+  console.log('\n🧪 0ب) Google Sheets طايح (503) وقت القراءة: رسالة اعتذار وحدة، بلا انهيار وبلا رد ثاني');
+  for (const tab of ['Clinic', 'Appointments']) {
+    const env = setup();
+    const orig = env.sheets.nodeRead.bind(env.sheets);
+    env.sheets.nodeRead = async (d, t) => { if (t === tab) throw new Error('503 The service is currently unavailable'); return orig(d, t); };
+    await env.engine.runAndWait(entries(ev.text(psidOf(1), 'سلام', 'out-' + tab)));
+    const T = env.texts(psidOf(1));
+    ok(env.engine.errors.length === 0 && T.length === 1 && T[0].includes('مشكل تقني'), `قراءة ${tab} فشلت ← رسالة "مشكل تقني" وحدة وما يكمّلش للمساعد`);
+    env.engine.errors.forEach((e) => console.log('     ', e.message));
+  }
+}
+
 async function race() {
   console.log('\n🧪 1) 15 مريضاً يؤكدون الحجز في نفس اللحظة (10 على نفس الساعة) + 3 رسائل في طلب واحد من فيسبوك');
   const beh = {};
@@ -283,7 +296,7 @@ async function quota() {
 }
 
 (async () => {
-  await webhookSecurity(); await race(); await mixed(); await faults(); await quota();
+  await webhookSecurity(); await readOutage(); await race(); await mixed(); await faults(); await quota();
   console.log(failures ? `\n❌ فشل ${failures} اختبار` : '\n✅ نجحت كل الاختبارات');
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
