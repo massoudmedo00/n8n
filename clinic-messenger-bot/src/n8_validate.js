@@ -53,6 +53,7 @@ const deny = (reply) => ({ action: 'none', reply });
 
 if (out.action === 'book' || out.action === 'reschedule') {
   const old = out.action === 'reschedule' ? findMine(out.old_booking_id) : null;
+  const heardPhone = out.patient_phone;
   out.patient_name = out.patient_name || (old && old.name) || ctx.known_name || '';
   out.patient_phone = validPhone(out.patient_phone) ? out.patient_phone : ((old && validPhone(old.phone) && old.phone) || ctx.known_phone || '');
   out.service = out.service || (old && old.service) || '';
@@ -63,7 +64,9 @@ if (out.action === 'book' || out.action === 'reschedule') {
   } else if (cleanText(out.patient_name, 60).length < 2) {
     out = deny('عطيني الاسم واللقب تاع المريض باش نسجّل الموعد 🙏');
   } else if (!validPhone(out.patient_phone)) {
-    out = deny('عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');
+    out = deny(heardPhone
+      ? `الرقم ${heardPhone} ماشي صحيح 🙏 لازم 10 أرقام ويبدا بـ 05 ولا 06 ولا 07.${ctx.voice_in ? ' اكتبهولي بالكتابة باش ما نغلطش فيه.' : ' عاود ابعثهولي.'}`
+      : 'عطيني رقم الهاتف (مثلاً 0661234567) باش العيادة تتواصل معاك كي يلزم.');
   } else {
     out.booking_id = 'B' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
     // نفس أسماء أعمدة ورقة Appointments (عقدة Google Sheets تربطها تلقائياً)
@@ -86,6 +89,11 @@ if (out.action === 'book' || out.action === 'reschedule') {
     'السبب': out.reason || 'طلب التحدث مع موظف', 'رسالة_المريض': cleanText(ctx.user_text, 500),
     'رابط_المرفق': ctx.att_url || '', 'الحالة': 'جديد',
   });
+}
+// حماية: النموذج ما يقولش "تأكد موعدك" إذا ما تسجل والو (الذاكرة ساعات تغلّطو)
+const CLAIM = /(تم|تمّ)\s*(تأكيد|تسجيل|الحجز)|موعدك\s*(مقبوض|محجوز|مؤكد|مأكد|مسجل|مسجّل|تأكد|تسجّل|تسجل)|(حجزتلك|سجلتلك|سجّلتلك|أكدتلك|اكدتلك)/;
+if (out.action === 'none' && !(ctx.patient_appts || []).length && CLAIM.test(out.reply || '')) {
+  out.reply = 'سمحلي 🙏 الموعد مازال ما تسجّلش. باش نسجلو نحتاج: الاسم واللقب، رقم الهاتف (10 أرقام)، والنهار والساعة. ' + suggestTxt;
 }
 // الترحيب: إذا الشخص سلّم برك، نعرّفو بالعيادة ونسقسيه واش حاب (رد ثابت وموحّد)
 const GREET_WORDS = new Set(['السلام','سلام','عليكم','وعليكم','ورحمة','الله','وبركاته','مرحبا','اهلا','أهلا','صباح','مساء','الخير','النور','صحا','صحيتو','خويا','اختي','أختي','دكتور','salam','slm','salem','salamo','alikom','alaykom','aleykoum','3likom','bonjour','bonsoir','salut','cc','coucou','hi','hello','hey','ahla','bsr','bjr','sbah','lkhir','el','dr','docteur']);
