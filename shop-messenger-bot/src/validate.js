@@ -97,7 +97,8 @@ const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
 function ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
 const DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للدار', 'à domicile'));
-const DTIME = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
+const DTIME0 = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
+const DTIME = FR ? DTIME0.replace(/\s*(حتى|إلى|الى)\s*/g, ' à ').replace(/\s*(ساعة|ساعات|سا)/g, 'h').replace(/أيام|ايام|يوم/g, 'jours').replace(/\s+/g, ' ').trim() : DTIME0;
 
 if (action === 'draft_order') {
   { // نحفظو اللي تجمّع حتى دُرك (يتمسح كي يوصل الملخص)
