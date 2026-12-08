@@ -83,6 +83,11 @@ add('⌨️ جاري الكتابة', 'n8n-nodes-base.facebookGraphApi', 1, [440
 add('3. نوع المحتوى', 'n8n-nodes-base.code', 2, [440, 620], { jsCode: [
   '// 3. نوع المحتوى: نص، صوت، صورة، ملصق، ولا ملف آخر',
   `const m = ${CFG};`,
+  '// صفحة المحل مربوطة بزوج تطبيقات في ميطا → نفس الرسالة تجي مرتين (من ويبهوك المحل ومن ووركفلو العيادة).',
+  '// ناخذو غير اللي جات من ويبهوك المحل مباشرة؛ النسخة اللي فيها target_wf جات من ووركفلو العيادة → نتجاهلوها.',
+  '// إذا نحّيت تطبيق المحل من الصفحة وخليت غير تاع العيادة، بدّل ONLY_DIRECT لـ false.',
+  'const ONLY_DIRECT = true;',
+  'if (ONLY_DIRECT && m.target_wf) return [];',
   "let kind = 'text';",
   "if (m.att_type === 'audio' && m.att_url) kind = 'audio';",
   "else if (m.att_type === 'image' && m.att_url) kind = 'image';",
