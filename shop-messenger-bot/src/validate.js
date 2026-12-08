@@ -49,7 +49,16 @@ function fixNL(t) {
 
 const ACTIONS = ['none', 'draft_order', 'confirm_order', 'cancel_order', 'handoff'];
 let action = ACTIONS.includes(ai.action) ? ai.action : 'none';
-let reply = fixNL(str(ai.reply)).replace(/\*\*/g, '').slice(0, 1900);
+// كلمات ماشي جزائرية (النموذج ساعات يخلطها) → مقابلها بالدارجة
+const AR = '\u0600-\u06FF';
+const DIALECT = [
+  [new RegExp(`شنو(ع)?(?![${AR}])|شني(ة)?(?![${AR}])`, 'g'), 'واش'],
+  [new RegExp(`(^|[^${AR}])(تبغى|تبغي|تبي)(?![${AR}])`, 'g'), '$1تحب'], [new RegExp(`(^|[^${AR}])(نبغى|نبغي|نبي)(?![${AR}])`, 'g'), '$1نحب'],
+  [/برشا|هلبة/g, 'بزاف'], [new RegExp(`(^|[^${AR}])ياسر(?![${AR}])`, 'g'), '$1بزاف'], [/باهي/g, 'مليح'],
+  [new RegExp(`(^|[^${AR}])(توا|دابا)(?![${AR}])`, 'g'), '$1درك'], [/عايز/g, 'حاب'], [/ديالك/g, 'تاعك'],
+];
+const dz = (t) => DIALECT.reduce((acc, [re, to]) => acc.replace(re, to), t);
+let reply = dz(fixNL(str(ai.reply)).replace(/\*\*/g, '')).slice(0, 1900);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
 const userT = str(ctx.user_text).toLowerCase();
 

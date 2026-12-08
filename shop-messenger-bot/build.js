@@ -95,12 +95,12 @@ add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
   options: { fallbackOutput: 'extra', renameFallbackOutput: 'نص' },
 });
 const download = { url: '={{ $json.att_url }}', options: { response: { response: { responseFormat: 'file' } }, timeout: 30000 } };
-const AUDIO_SNIFF = "(((s) => s.substring(6, 11) === 'Z0eXA' ? 'video/mp4' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($json.b64 || '')) || ";
-const gemini = (dl, mime, prompt, maxTok) => ({
-  method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+const AUDIO_SNIFF = "(((s) => s.substring(6, 11) === 'Z0eXA' ? 'video/mp4' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($('🔢 الصوت base64').item.json.b64 || '')) || ";
+const gemini = (dl, mime, prompt, maxTok, model = 'gemini-3.5-flash-lite', b64 = '$json.b64') => ({
+  method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
-  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ${mime.startsWith('audio') ? AUDIO_SNIFF : ''}($('${dl}').item.binary && $('${dl}').item.binary.data && $('${dl}').item.binary.data.mimeType) || '${mime}', data: $json.b64 } }, { text: '${prompt}' } ] }], generationConfig: { temperature: 0, maxOutputTokens: ${maxTok} } }) }}`,
-  options: { timeout: 40000 },
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [ { inline_data: { mime_type: ${mime.startsWith('audio') ? AUDIO_SNIFF : ''}($('${dl}').item.binary && $('${dl}').item.binary.data && $('${dl}').item.binary.data.mimeType) || '${mime}', data: ${b64} } }, { text: '${prompt}' } ] }], generationConfig: { temperature: 0, maxOutputTokens: ${maxTok} } }) }}`,
+  options: { timeout: 25000 },
 });
 const geminiOut = () => ({ assignments: { assignments: [
   { id: id(), name: 'content', type: 'object', value: "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}" },
@@ -112,12 +112,24 @@ add('🔢 الصوت base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 760]
 add('Gemini: تفريغ الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1320, 760],
   gemini('⬇️ تحميل الصوت', 'audio/ogg', 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]', 600),
   { credentials: GEM_CRED, ...SOFT });
+// Gemini 3.5 ساعات يرجع 503 (ضغط) → نعاودو فوراً بجيل آخر (2.5، أقل ضغط) باش الصوت والصورة ما يضيعوش
+const failed = (n) => ({ conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+  conditions: [{ id: id(), leftValue: '={{ !!$json.error || !(($json.candidates || [])[0] || {}).content }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+  combinator: 'and' }, options: {} });
+const AUDIO_PROMPT = 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]';
+const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر إلكتروني. صف المنتج اللي فيها بالعربية في سطرين: نوعه، لونه، وأي اسم أو ماركة أو سعر مكتوب. إذا كانت لقطة شاشة لمنشور أو إعلان فاكتب أهم ما فيها.';
+add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
+add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
+  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 600, 'gemini-2.5-flash', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
 add('⬇️ تحميل الصورة', 'n8n-nodes-base.httpRequest', 4.2, [880, 960], download, SOFT);
 add('🔢 الصورة base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 960], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
 add('Gemini: قراءة الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1320, 960],
   gemini('⬇️ تحميل الصورة', 'image/jpeg', 'الزبون بعث هذه الصورة لمتجر إلكتروني. صف المنتج اللي فيها بالعربية في سطرين: نوعه، لونه، وأي اسم أو ماركة أو سعر مكتوب. إذا كانت لقطة شاشة لمنشور أو إعلان فاكتب أهم ما فيها.', 300),
   { credentials: GEM_CRED, ...SOFT });
+add('الصورة فشلت؟', 'n8n-nodes-base.if', 2.2, [1430, 1060], failed());
+add('Gemini احتياطي: الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1430, 900],
+  gemini('⬇️ تحميل الصورة', 'image/jpeg', IMAGE_PROMPT, 300, 'gemini-2.5-flash', "$('🔢 الصورة base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🖼️ قراءة الصورة', 'n8n-nodes-base.set', 3.4, [1540, 960], geminiOut());
 add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: src('msg_text.js') });
 const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة المنتجات', 'Products'], ['قراءة أسعار التوصيل', 'Delivery'], ['قراءة الطلبيات', 'Orders']];
@@ -135,9 +147,10 @@ add('6. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [1760
 add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [1700, 540], {
   modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
 }, { credentials: GEM_CRED });
-add('OpenRouter: Nemotron (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatOpenRouter', 1, [2020, 540], {
-  model: 'nvidia/nemotron-3-ultra-550b-a55b:free', options: { temperature: 0.4, maxTokens: 700, timeout: 30000, maxRetries: 1 },
-}, { credentials: OR_CRED });
+// الاحتياطي: نموذج Gemini آخر (يهدر دارجة ويرجع JSON، عكس Nemotron اللي كان يرد بلهجة أخرى وبلا طلبيات)
+add('Gemini 3.1 (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2020, 540], {
+  modelName: 'models/gemini-3.1-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
+}, { credentials: GEM_CRED });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [1860, 540], {
   sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, contextWindowLength: 12,
 });
@@ -215,11 +228,15 @@ const connections = {
   'صوت أم صورة؟': { main: m('⬇️ تحميل الصوت', '⬇️ تحميل الصورة', '4. نص الرسالة') },
   '⬇️ تحميل الصوت': { main: m('🔢 الصوت base64') },
   '🔢 الصوت base64': { main: m('Gemini: تفريغ الصوت') },
-  'Gemini: تفريغ الصوت': { main: m('🎤 تفريغ الصوت') },
+  'Gemini: تفريغ الصوت': { main: m('الصوت فشل؟') },
+  'الصوت فشل؟': { main: m('Gemini احتياطي: الصوت', '🎤 تفريغ الصوت') },
+  'Gemini احتياطي: الصوت': { main: m('🎤 تفريغ الصوت') },
   '🎤 تفريغ الصوت': { main: m('4. نص الرسالة') },
   '⬇️ تحميل الصورة': { main: m('🔢 الصورة base64') },
   '🔢 الصورة base64': { main: m('Gemini: قراءة الصورة') },
-  'Gemini: قراءة الصورة': { main: m('🖼️ قراءة الصورة') },
+  'Gemini: قراءة الصورة': { main: m('الصورة فشلت؟') },
+  'الصورة فشلت؟': { main: m('Gemini احتياطي: الصورة', '🖼️ قراءة الصورة') },
+  'Gemini احتياطي: الصورة': { main: m('🖼️ قراءة الصورة') },
   '🖼️ قراءة الصورة': { main: m('4. نص الرسالة') },
   '4. نص الرسالة': { main: m('قراءة إعدادات المتجر') },
   'قراءة إعدادات المتجر': { main: m('قراءة المنتجات', 'رد: عطل تقني') },
@@ -228,7 +245,7 @@ const connections = {
   'قراءة الطلبيات': { main: m('5. تجهيز السياق', 'رد: عطل تقني') },
   '5. تجهيز السياق': { main: m('6. المساعد الذكي') },
   'Gemini (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
-  'OpenRouter: Nemotron (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
+  'Gemini 3.1 (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'ذاكرة المحادثة': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '6. المساعد الذكي': { main: m('7. التحقق من الرد', '7. التحقق من الرد') },
   '7. التحقق من الرد': { main: m('8. نوع الكتابة') },

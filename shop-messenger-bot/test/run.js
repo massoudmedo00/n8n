@@ -84,6 +84,11 @@ check(v.write === 'none' && !/تم تأكيد/.test(v.reply), 'false confirm cla
 run('x', { action: 'draft_order', order: { product: 'عطر', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
 v = run('ألغيها من فضلك', { reply: 'تم إلغاء طلبيتك', action: 'none' });
 check(v.write === 'order' && v.row['الحالة'] === 'ملغاة', 'cancel claim→cancel');
+orders = [];
+v = run('x', { reply: 'ما فهمتش الصورة، شنو تبغى بالضبط؟ عندنا برشا حوايج، واش تبي تشوف؟', action: 'none' });
+check(v.reply === 'ما فهمتش الصورة، واش تحب بالضبط؟ عندنا بزاف حوايج، واش تحب تشوف؟', 'dialect filter: ' + v.reply);
+v = run('x', { reply: 'نبيعو صباط شنوع تحب؟ الشنوة', action: 'none' });
+check(v.reply.startsWith('نبيعو صباط واش تحب'), 'dialect keeps words: ' + v.reply);
 // كشف اللغة (msg_text)
 const msgCode = fs.readFileSync(path.join(__dirname, '../src/msg_text.js'), 'utf8');
 const lang = (text) => new Function('$', msgCode)((n) => ({ first: () => ({ json: { text, kind: 'text' } }), isExecuted: false }))[0].json.lang;
