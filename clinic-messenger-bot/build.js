@@ -108,7 +108,7 @@ add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [4
   mode: 'each',
   workflowInputs: { mappingMode: 'defineBelow', value: {}, matchingColumns: [], schema: [], attemptToConvertTypes: false, convertFieldsToString: true },
   options: { waitForSubWorkflow: false },
-});
+}, { onError: 'continueRegularOutput' }); // workflow وجهة مطفي ما يطيّحش رسائل الآخرين
 
 // ===================== الجزء 2: معالجة رسالة واحدة =====================
 add('رسالة واحدة', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, [0, 400], { inputSource: 'passthrough' });
