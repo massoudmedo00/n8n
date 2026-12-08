@@ -209,6 +209,28 @@ add('صورة المنتج؟', 'n8n-nodes-base.if', 2.2, [3320, 300], {
 add('11. إرسال صورة المنتج', 'n8n-nodes-base.facebookGraphApi', 1, [3540, 220],
   graphSend(`{ ${recipient("$('9. تجهيز الإرسال').first().json.psid")}, messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('9. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }`),
   fb({ onError: 'continueRegularOutput' }));
+// ===== رد صوتي (كي الزبون يبعث فويس) =====
+const SP = "$('9. تجهيز الإرسال').first().json";
+add('رد صوتي؟', 'n8n-nodes-base.if', 2.2, [3760, 300], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: `={{ ${SP}.voice }}`, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🔊 تحويل الرد لصوت', 'n8n-nodes-base.httpRequest', 4.2, [3980, 220], {
+  method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
+  authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi',
+  sendBody: true, specifyBody: 'json',
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) }}`,
+  options: { timeout: 45000 },
+}, { credentials: GEM_CRED, onError: 'continueRegularOutput' });
+add('🔊 ملف الصوت', 'n8n-nodes-base.code', 2, [4200, 220], { jsCode: src('tts_wav.js') });
+add('🔊 WAV', 'n8n-nodes-base.convertToFile', 1.1, [4420, 220], {
+  operation: 'toBinary', sourceProperty: 'wav_b64', binaryPropertyName: 'data', options: { fileName: 'reply.wav', mimeType: 'audio/wav' },
+});
+add('🔊 إرسال الصوت', 'n8n-nodes-base.facebookGraphApi', 1, [4640, 220], {
+  ...graphSend(`{ ${recipient(SP + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'audio', payload: { is_reusable: false } } }) }`),
+  sendBinaryData: true, binaryPropertyName: 'filedata:data',
+}, fb({ onError: 'continueRegularOutput' }));
 add('إشعار التاجر؟', 'n8n-nodes-base.if', 2.2, [3100, 520], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
     conditions: [{ id: id(), leftValue: '={{ $json.notify_text }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
@@ -259,14 +281,19 @@ const connections = {
   'سطر التحويل': { main: m('8ب. تسجيل طلب التواصل') },
   '9. تجهيز الإرسال': { main: [[{ node: '10. إرسال الرد', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
   '10. إرسال الرد': { main: m('صورة المنتج؟') },
-  'صورة المنتج؟': { main: m('11. إرسال صورة المنتج') },
+  'صورة المنتج؟': { main: m('11. إرسال صورة المنتج', 'رد صوتي؟') },
+  '11. إرسال صورة المنتج': { main: m('رد صوتي؟') },
+  'رد صوتي؟': { main: m('🔊 تحويل الرد لصوت') },
+  '🔊 تحويل الرد لصوت': { main: m('🔊 ملف الصوت') },
+  '🔊 ملف الصوت': { main: m('🔊 WAV') },
+  '🔊 WAV': { main: m('🔊 إرسال الصوت') },
   'إشعار التاجر؟': { main: m('🔔 إشعار التاجر (تيليغرام)') },
 };
 for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entries(loop)) connections[k] = { main: m(...v) };
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'ذاكرة المحادثة',
   '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
-  'صورة المنتج؟', '11. إرسال صورة المنتج', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
+  'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];
 
