@@ -120,7 +120,7 @@ const AUDIO_PROMPT = 'فرّغ هذه الرسالة الصوتية حرفياً
 const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر إلكتروني. صف المنتج اللي فيها بالعربية في سطرين: نوعه، لونه، وأي اسم أو ماركة أو سعر مكتوب. إذا كانت لقطة شاشة لمنشور أو إعلان فاكتب أهم ما فيها.';
 add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
 add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
-  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 600, 'gemini-2.5-flash', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
+  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 600, 'gemini-3.1-flash-lite', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
 add('⬇️ تحميل الصورة', 'n8n-nodes-base.httpRequest', 4.2, [880, 960], download, SOFT);
 add('🔢 الصورة base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 960], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
@@ -129,7 +129,7 @@ add('Gemini: قراءة الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1320,
   { credentials: GEM_CRED, ...SOFT });
 add('الصورة فشلت؟', 'n8n-nodes-base.if', 2.2, [1430, 1060], failed());
 add('Gemini احتياطي: الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1430, 900],
-  gemini('⬇️ تحميل الصورة', 'image/jpeg', IMAGE_PROMPT, 300, 'gemini-2.5-flash', "$('🔢 الصورة base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
+  gemini('⬇️ تحميل الصورة', 'image/jpeg', IMAGE_PROMPT, 300, 'gemini-3.1-flash-lite', "$('🔢 الصورة base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🖼️ قراءة الصورة', 'n8n-nodes-base.set', 3.4, [1540, 960], geminiOut());
 add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: src('msg_text.js') });
 const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة المنتجات', 'Products'], ['قراءة أسعار التوصيل', 'Delivery'], ['قراءة الطلبيات', 'Orders']];

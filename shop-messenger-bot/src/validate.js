@@ -71,6 +71,15 @@ if (action === 'none' && ctx.pending) {
   if (CONFIRM_CLAIM.test(reply) && YES.test(userT) && !CANCEL_WORD.test(userT)) action = 'confirm_order';
   else if (CANCEL_CLAIM.test(reply) && CANCEL_WORD.test(userT)) action = 'cancel_order';
 }
+// المساعد نسى draft_order وهو يجمع معلومات طلبية معلقة → نكملو الطلبية (هكذا الملخص والأسئلة يخرجو صحاح)
+// الطلبية اللي مازال ما كملتش (قبل الملخص) نحفظوها هنا، ماشي غير في ذاكرة المساعد اللي ساعات تنسى (مثلاً المكتب/الدار)
+let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {}; }
+const drafts = SD.drafts || (SD.drafts = {});
+for (const k of Object.keys(drafts)) if (Date.now() - (drafts[k].t || 0) > 864e5) delete drafts[k];
+const saved = (drafts[ctx.psid] || {}).o || {};
+const oo = ai.order && typeof ai.order === 'object' ? ai.order : {};
+const base = ctx.pending || saved;
+if (action === 'none' && (ctx.pending || saved.product) && ['name', 'phone', 'commune', 'address', 'wilaya', 'delivery_type', 'size', 'color'].some((k) => str(oo[k]) && str(oo[k]) !== str(base[k === 'delivery_type' ? 'dtype' : k]))) action = 'draft_order';
 if (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_orders.some((x) => x.status === ST.confirmed)) {
   reply = L('باش نسجّل الطلبية لازم نكملو المعلومات: واش من منتج تحب؟', 'Pour enregistrer la commande il me manque des infos : quel produit voulez-vous ?');
 }
@@ -82,7 +91,7 @@ if (shown && /^https?:\/\//.test(shown.image)) out.image_url = shown.image;
 
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
-const prev = ctx.pending || {};
+const prev = ctx.pending || saved;
 const known = ctx.last || {};
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
@@ -91,6 +100,13 @@ const DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للد
 const DTIME = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
 
 if (action === 'draft_order') {
+  { // نحفظو اللي تجمّع حتى دُرك (يتمسح كي يوصل الملخص)
+    const R = {}; ['product', 'size', 'color', 'qty', 'wilaya', 'name', 'phone', 'commune', 'address'].forEach((k) => { R[k] = pick(k); });
+    const t = str(ctx.user_text); const cm0 = t.match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
+    if (!str(o.commune) && cm0) R.commune = cm0[1];
+    R.dtype = /مكتب|bureau|stop ?desk/i.test(t) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(t) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
+    drafts[ctx.psid] = { t: Date.now(), o: R };
+  }
   const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');
   const product = findByName(ctx.products, 'name', pick('product'));
   if (!product) return ask(L(`واش من منتج تحب؟ عندنا: ${avail}`, `Quel produit voulez-vous ? Nous avons : ${avail}`));
@@ -113,7 +129,8 @@ if (action === 'draft_order') {
   const wNum = /^\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : wilayaCode(wq);
   const w = wNum ? ctx.delivery.find((d) => Number(d.code) === wNum) : findByName(ctx.delivery, 'wilaya', wq);
   if (!w) return ask(L('لأي ولاية نبعثولك الطلبية؟', 'Dans quelle wilaya doit-on livrer ?'));
-  const dts = pick('delivery_type', 'dtype');
+  // نوع التوصيل: الزبون يقرر؛ إذا ما ذكرهش في هذه الرسالة نخليو اللي اختارو من قبل (المساعد ساعات يبدلو وحدو)
+  const dts = /مكتب|bureau|stop ?desk/i.test(userT) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userT) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
   const dt = /office|مكتب|bureau|stop/i.test(dts) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(dts) ? 'home' : '';
   if (!dt) return ask(L(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`, `Livraison ${w.wilaya} : au bureau ${fmtDA(w.office)} DA, à domicile ${fmtDA(w.home)} DA. Vous préférez ?`));
   const dprice = dt === 'office' ? w.office : w.home;
@@ -122,13 +139,15 @@ if (action === 'draft_order') {
   if (name.length < 3) return ask(L('عطيني الاسم واللقب من فضلك 🙏', 'Votre nom et prénom svp 🙏'));
   const phone = normPhone(str(o.phone) || prev.phone || known.phone || '');
   if (!validPhone(phone)) return ask(L('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.', 'Votre numéro de téléphone svp (ex. 0555123456) pour que le livreur vous appelle.'));
-  const commune = str(o.commune) || prev.commune || known.commune || '';
+  const cm = str(ctx.user_text).match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
+  const commune = str(o.commune) || (cm ? cm[1] : '') || prev.commune || known.commune || '';
   if (!commune) return ask(L('في أي بلدية؟', 'Dans quelle commune ?'));
   const address = str(o.address) || prev.address || '';
   if (dt === 'home' && address.length < 4) return ask(L('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)', 'Votre adresse pour la livraison à domicile (quartier, rue…) svp'));
 
   const sub = product.price * qty; const total = sub + dprice;
   const id = prev.id || ('D' + Date.now().toString(36).toUpperCase().slice(-6));
+  delete drafts[ctx.psid];
   out.write = 'order';
   out.row = {
     [COL.id]: id, [COL.created]: stamp, [COL.name]: name, [COL.phone]: phone, [COL.wilaya]: w.wilaya, [COL.commune]: commune,
@@ -162,7 +181,9 @@ if (action === 'confirm_order') {
 
 if (action === 'cancel_order') {
   const p = ctx.pending || [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);
+  if (!p && saved.product) { delete drafts[ctx.psid]; return ask(L('تم، بطّلنا الطلبية 👍 إذا حبيت حاجة أخرى راني هنا.', 'C\'est annulé 👍 Je reste à votre disposition.')); }
   if (!p) return ask(L('ما لقيتش طلبية باش نلغيها.', 'Je ne trouve aucune commande à annuler.'));
+  delete drafts[ctx.psid];
   out.action = 'cancel_order';
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };

@@ -6,7 +6,7 @@ const ctxCode = LIB + fs.readFileSync(path.join(__dirname, '../src/context.js'),
 const valCode = LIB + fs.readFileSync(path.join(__dirname, '../src/validate.js'), 'utf8');
 const rows = (tab) => { const [h, ...r] = T[tab]; return r.map((x) => ({ json: Object.fromEntries(h.map((k, i) => [k, x[i]])) })); };
 let orders = [];
-let LANG = 'ar'; let FAIL = '';
+let LANG = 'ar'; let FAIL = ''; const SDG = {}; const gsd = () => SDG;
 function run(text, aiOut, rawOut) {
   const nodes = {
     '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text, lang: LANG } }],
@@ -17,7 +17,7 @@ function run(text, aiOut, rawOut) {
   const c = new Function('$', '$input', ctxCode)($, { all: () => [] });
   if (!c.length) return null;
   nodes['5. تجهيز السياق'] = c;
-  const v = new Function('$', '$input', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) })[0].json;
+  const v = new Function('$', '$input', '$getWorkflowStaticData', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) }, gsd)[0].json;
   if (v.write === 'order') { const i = orders.findIndex((o) => o['رقم_الطلبية'] === v.row['رقم_الطلبية']); if (i >= 0) Object.assign(orders[i], v.row); else orders.push({ ...v.row }); }
   return v;
 }
@@ -55,7 +55,16 @@ v = run('واه', { action: 'confirm_order' });
 check(v.notify.includes('🛒') && v.notify.includes('0661223344'), 'notify on confirm: ' + v.notify);
 v = run('واه', { action: 'handoff', reason: 'جملة' });
 check(v.notify.includes('🙋'), 'notify handoff');
-const b = new Function('$', '$input', valCode)((n) => ({ first: () => ({ json: { psid: 'P1', products: [], delivery: [], my_orders: [], now: { date: '', time: '' }, store: {} } }) }), { first: () => ({ json: { error: 'x' } }) })[0].json;
+// المساعد نسى المكتب والبلدية (حالة حقيقية من التجريب): الطلبية الجزئية محفوظة
+orders = []; LANG = 'ar';
+v = run('نحب نطلب العطر الرجالي، انا في باتنة نستلمو من المكتب', { action: 'draft_order', order: { product: 'عطر رجالي', wilaya: 'باتنة', delivery_type: 'office' } });
+check(v.write === 'none' && v.reply.includes('الاسم'), 'partial asks name: ' + v.reply);
+v = run('محمد بن علي، 0661 22 33 44، بلدية باتنة', { action: 'none', reply: 'اعطيني البلدية والعنوان', order: { product: 'عطر رجالي 100ml', wilaya: 'باتنة', delivery_type: 'home', name: 'محمد بن علي', phone: '0661 22 33 44' } });
+check(v.write === 'order' && v.row['نوع_التوصيل'] === 'مكتب' && v.row['البلدية'] === 'باتنة' && v.row['المجموع'] === 4300 + 450, 'keeps office + commune from text: ' + JSON.stringify(v.row || v.reply));
+check(!SDG.drafts['P1'], 'draft cleared after summary');
+v = run('حبيت نبدل للدار', { action: 'draft_order', order: { address: 'حي 500 مسكن' } });
+check(v.write === 'order' && v.row['نوع_التوصيل'] === 'دار' && !/حبيت/.test(''), 'switch to home (حبيت not misread): ' + JSON.stringify(v.row || v.reply));
+const b = new Function('$', '$input', valCode)((n) => ({ first: () => ({ json: { psid: 'P1', products: [], delivery: [], my_orders: [], now: { date: '', time: '' }, store: {} } }) }), { first: () => ({ json: { error: 'x' } }) }, gsd)[0].json;
 check(b.reply.includes('ضغط'), 'busy on AI error');
 
 // ===== جديد: فشل القراءة يوقف السياق (ما يتبعثش ردّين) =====
