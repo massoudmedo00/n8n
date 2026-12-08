@@ -9,10 +9,17 @@ const now = nowParts(cfg.timezone || 'Africa/Algiers');
 const store = {};
 for (const r of sheetRows($('قراءة إعدادات المتجر').all())) if (str(r['الاسم'])) store[str(r['الاسم'])] = str(r['القيمة']);
 
-const products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => ({
-  name: str(r['المنتج']), price: toNum(r['السعر']), sizes: splitList(r['المقاسات']), colors: splitList(r['الألوان']),
-  available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])), desc: str(r['الوصف']), image: str(r['الصورة']),
-}));
+const products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => {
+  const sizes = expandSizes(r['المقاسات']); const colors = splitList(r['الألوان']);
+  return {
+    code: str(r['الرمز']).toUpperCase(), name: str(r['المنتج']), category: str(r['الفئة']), gender: str(r['الجنس']),
+    price: toNum(r['السعر']), old_price: toNum(r['السعر_القديم']), sizes, colors,
+    out: parseOut(r['غير_متوفر'], sizes, colors),
+    available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])),
+    material: str(r['الخامة']), desc: str(r['الوصف']), fit: str(r['ملاحظة_المقاس']),
+    image: urlsIn(r['الصورة'])[0] || '', color_images: colorImages(r['صور_الألوان']),
+  };
+});
 const delivery = sheetRows($('قراءة أسعار التوصيل').all()).filter((r) => str(r['الولاية'])).map((r) => ({
   code: str(r['الرقم']), wilaya: str(r['الولاية']), office: toNum(r['سعر_المكتب']), home: toNum(r['سعر_الدار']),
 }));
@@ -33,7 +40,16 @@ lines.push(`\n## معلومات المتجر`);
 lines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);
 for (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);
 lines.push(`\n## المنتجات (لا تذكر أي منتج أو سعر خارج هذه القائمة)`);
-for (const p of products) lines.push(`- ${p.name} | ${fmtDA(p.price)} دج | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'} | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.desc ? ' | ' + p.desc : ''}${p.image ? ' | 📷 عندو صورة' : ''}`);
+const outTxt = (p) => p.out.map((o) => [o.size, o.color].filter(Boolean).join(' ')).join('، ');
+for (const p of products) {
+  const tag = [p.category, p.gender].filter(Boolean).join('/');
+  const pics = Object.keys(p.color_images);
+  lines.push(`- ${p.code ? p.code + ' · ' : ''}${p.name}${tag ? ' [' + tag + ']' : ''} | ${fmtDA(p.price)} دج${p.old_price > p.price ? ` (كان ${fmtDA(p.old_price)})` : ''}`
+    + ` | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'}`
+    + ` | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.available && p.out.length ? ' (نفد: ' + outTxt(p) + ')' : ''}`
+    + `${p.material ? ' | الخامة: ' + p.material : ''}${p.desc ? ' | ' + p.desc : ''}${p.fit ? ' | المقاس: ' + p.fit : ''}`
+    + `${p.image || pics.length ? ' | 📷 عندو صورة' + (pics.length ? ' (ألوان بالصورة: ' + pics.join('، ') + ')' : '') : ''}`);
+}
 lines.push(`\n## أسعار التوصيل (الولاية: للمكتب / للدار)`);
 lines.push(delivery.map((d) => `${d.code ? d.code + '-' : ''}${d.wilaya}: ${d.office ? fmtDA(d.office) : '—'} / ${d.home ? fmtDA(d.home) : '—'}`).join(' • '));
 lines.push(`\n## هذا الزبون`);

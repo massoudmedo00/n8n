@@ -122,7 +122,7 @@ const failed = (n) => ({ conditions: { options: { caseSensitive: true, leftValue
   conditions: [{ id: id(), leftValue: '={{ !!$json.error || !(($json.candidates || [])[0] || {}).content }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
   combinator: 'and' }, options: {} });
 const AUDIO_PROMPT = 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]';
-const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر إلكتروني. صف المنتج اللي فيها بالعربية في سطرين: نوعه، لونه، وأي اسم أو ماركة أو سعر مكتوب. إذا كانت لقطة شاشة لمنشور أو إعلان فاكتب أهم ما فيها.';
+const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر صبابط وملابس. صف بالعربية في سطرين: نوع القطعة بالضبط (صباط رياضي/كلاسيك/بالكعب، تيشورت، قميص، سروال جين، جاكيت، هودي، فستان...)، للرجال ولا للنساء، اللون، الستيل، وأي رمز منتج (مثل S01) ولا ماركة ولا مقاس ولا سعر مكتوب. إذا كانت لقطة شاشة لمنشور فاكتب أهم ما فيها.';
 add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
 add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
   gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 600, 'gemini-3.1-flash-lite', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });

@@ -50,3 +50,49 @@ function wilayaCode(q) {
   const j = WILAYA_FR.findIndex((w) => w.replace(/ /g, '') === t.replace(/ /g, ''));
   return j >= 0 ? j + 1 : 0;
 }
+// ===== متجر صبابط وملابس =====
+// المقاسات: "40-44" ولا "36-41" تتوسع لـ 40,41,42..؛ "S,M,L" تبقى كيما هي
+function expandSizes(v) {
+  const out = [];
+  for (const t of splitList(v)) {
+    const m = /^(\d{2})\s*[-–]\s*(\d{2})$/.exec(t);
+    if (m && Number(m[2]) >= Number(m[1]) && Number(m[2]) - Number(m[1]) <= 15) { for (let i = Number(m[1]); i <= Number(m[2]); i++) out.push(String(i)); } else out.push(t);
+  }
+  return out;
+}
+function urlsIn(v) { return (str(v).match(/https?:\/\/\S+/g) || []).map((u) => u.replace(/[,،]+$/, '')); }
+// صور الألوان: "أسود=https://... أبيض=https://..."
+function colorImages(v) {
+  const out = {}; const re = /([^\s=,،|]+(?:\s[^\s=,،|]+)?)\s*=\s*(https?:\/\/\S+)/g; let m;
+  while ((m = re.exec(str(v)))) out[m[1].trim()] = m[2].replace(/[,،]+$/, '');
+  return out;
+}
+// اللي نفد: "44 أحمر، 40، بيج" → [{size:'44',color:'أحمر'},{size:'40'},{color:'بيج'}]
+function parseOut(v, sizes, colors) {
+  return splitList(v).map((t) => {
+    const parts = t.split(/[\s\-_/]+/).filter(Boolean);
+    const o = {};
+    for (const p of parts) {
+      const s = sizes.find((x) => normAr(x) === normAr(p)); if (s) { o.size = s; continue; }
+      const c = colors.find((x) => normAr(x) === normAr(p)); if (c) o.color = c;
+    }
+    if (!o.size && !o.color) { const c = colors.find((x) => normAr(x) === normAr(t)); if (c) o.color = c; }
+    return o;
+  }).filter((o) => o.size || o.color);
+}
+function isOut(p, size, color) {
+  return (p.out || []).some((o) => (!o.size || o.size === size) && (!o.color || o.color === color));
+}
+function productImage(p, color) {
+  if (!p) return '';
+  const ci = p.color_images || {};
+  const k = color && Object.keys(ci).find((x) => normAr(x) === normAr(color));
+  return (k && ci[k]) || p.image || '';
+}
+// نلقاو المنتج بالرمز (S01) ولا بالاسم
+function findProduct(list, q) {
+  const s = str(q); if (!s) return null;
+  const codes = s.toUpperCase().match(/[A-Z]{1,3}\s?-?\d{1,3}/g) || [];
+  for (const c of codes) { const p = list.find((x) => x.code && x.code.toUpperCase().replace(/[\s-]/g, '') === c.replace(/[\s-]/g, '')); if (p) return p; }
+  return findByName(list, 'name', s.replace(/^[A-Za-z]{1,3}\s?-?\d{1,3}\s*[·\-:]\s*/, ''));
+}

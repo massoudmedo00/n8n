@@ -31,7 +31,7 @@ if (!inp.error) {
     };
     const reply = get('reply'); const act = get('action');
     if (reply || act) {
-      ai = { reply, action: act || 'none', reason: get('reason'), show_product: get('show_product'), order: {} };
+      ai = { reply, action: act || 'none', reason: get('reason'), show_product: get('show_product'), show_color: get('show_color'), order: {} };
       ['product', 'size', 'color', 'qty', 'wilaya', 'delivery_type', 'name', 'phone', 'commune', 'address'].forEach((k) => { const v = get(k); if (v) ai.order[k] = v; });
     }
   }
@@ -86,8 +86,9 @@ if (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_or
 const out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };
 
 // صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول
-const shown = str(ai.show_product) ? findByName(ctx.products, 'name', ai.show_product) : null;
-if (shown && /^https?:\/\//.test(shown.image)) out.image_url = shown.image;
+const shown = str(ai.show_product) ? findProduct(ctx.products, ai.show_product) : null;
+const shownImg = productImage(shown, str(ai.show_color));
+if (/^https?:\/\//.test(shownImg)) out.image_url = shownImg;
 
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
@@ -109,7 +110,7 @@ if (action === 'draft_order') {
     drafts[ctx.psid] = { t: Date.now(), o: R };
   }
   const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');
-  const product = findByName(ctx.products, 'name', pick('product'));
+  const product = findProduct(ctx.products, pick('product'));
   if (!product) return ask(L(`واش من منتج تحب؟ عندنا: ${avail}`, `Quel produit voulez-vous ? Nous avons : ${avail}`));
   if (!product.available) return ask(L(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`, `Désolé, ${product.name} n'est pas disponible actuellement 🙏 Un autre produit vous intéresse ?`));
   let size = pick('size');
@@ -124,6 +125,16 @@ if (action === 'draft_order') {
     if (!c) return ask(L(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));
     color = c;
   } else color = '';
+  // مقاس/لون نفد: نقولها ونقترحو المتوفر
+  if (isOut(product, size, color)) {
+    const okColors = product.colors.filter((c) => !isOut(product, size, c));
+    const okSizes = product.sizes.filter((z) => !isOut(product, z, color));
+    const what = [size && L(`مقاس ${size}`, `taille ${size}`), color].filter(Boolean).join(' ');
+    let alt = '';
+    if (color && okColors.length) alt = L(`في مقاس ${size} كاين: ${okColors.join('، ')}`, `En ${size} il reste : ${okColors.join(', ')}`);
+    else if (size && okSizes.length) alt = L(`بالـ${color || 'لون هذا'} كاين المقاسات: ${okSizes.join('، ')}`, `En ${color || 'cette couleur'} il reste : ${okSizes.join(', ')}`);
+    return ask(L(`سمحلي، ${product.name} ${what} نفد 🙏 ${alt ? alt + '. واش تختار؟' : 'تحب تشوف حاجة أخرى؟'}`, `Désolé, ${product.name} ${what} est épuisé 🙏 ${alt ? alt + '. Que choisissez-vous ?' : 'Autre chose vous intéresse ?'}`));
+  }
   let qty = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\D/g, ''), 10) || 1;
   if (qty < 1 || qty > 20) return ask(L('شحال من حبة تحب؟', 'Combien de pièces voulez-vous ?'));
   const wq = pick('wilaya') || known.wilaya || '';
@@ -152,11 +163,12 @@ if (action === 'draft_order') {
   out.write = 'order';
   out.row = {
     [COL.id]: id, [COL.created]: stamp, [COL.name]: name, [COL.phone]: phone, [COL.wilaya]: w.wilaya, [COL.commune]: commune,
-    [COL.address]: dt === 'home' ? address : '', [COL.dtype]: dt === 'office' ? 'مكتب' : 'دار', [COL.product]: product.name,
+    [COL.address]: dt === 'home' ? address : '', [COL.dtype]: dt === 'office' ? 'مكتب' : 'دار', [COL.product]: (product.code ? product.code + ' · ' : '') + product.name,
     [COL.size]: size, [COL.color]: color, [COL.qty]: qty, [COL.price]: product.price, [COL.delivery]: dprice, [COL.total]: total,
     [COL.status]: ST.pending, [COL.channel]: CHANNEL, [COL.chat]: ctx.psid, [COL.notes]: FR ? 'زبون بالفرنسية' : '',
   };
   const item = [product.name, size && L(`مقاس ${size}`, `taille ${size}`), color].filter(Boolean).join(' · ');
+  const vImg = productImage(product, color); if (/^https?:\/\//.test(vImg)) out.image_url = vImg;
   const addr = `${commune}${dt === 'home' ? '، ' + address : ''}`;
   out.reply = FR
     ? `📋 Votre commande :\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} livraison (${DT(dt)}, ${w.wilaya}) = ${fmtDA(total)} DA\n👤 ${name} · ${phone}\n📍 ${addr}\n💵 Paiement à la livraison\nOn confirme la commande ?`
