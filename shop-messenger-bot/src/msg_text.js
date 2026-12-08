@@ -23,9 +23,19 @@ if (m.kind === 'audio') {
 function detectLang(t) {
   t = String(t || '');
   const lat = (t.match(/[a-zàâçéèêëîïôûùüÿœ]/gi) || []).length; const ar = (t.match(/[\u0600-\u06FF]/g) || []).length;
-  const FRW = /(^|[^a-zà-ÿ])(bonjour|bonsoir|salut|je|j'|vous|votre|svp|s'il|merci|combien|prix|livraison|commande[rz]?|voudrais|veux|est|pour|avec|taille|couleur|oui|non|adresse|disponible|domicile|bureau|annule[rz]?)(?![a-zà-ÿ])/i;
+  const FRW = /(^|[^a-zà-ÿ])(bonjour|bonsoir|salut|je|j'|vous|votre|svp|s'il|merci|combien|prix|livraison|commande[rz]?|voudrais|veux|est|pour|avec|taille|couleur|oui|non|adresse|disponible|domicile|bureau|annule[rz]?|de|du|des|cité|rue|quartier|logements)(?![a-zà-ÿ])/i;
   const ARABIZI = /(^|[^a-z])(slm|salam|salem|chhal|ch7al|chehal|wach|wech|kach|kayen|kayn|nheb|n7eb|bghit|rani|raki|mlih|sahit|saha|khouya|khoya|labas|wesh|bsah|nchallah|inchallah)(?![a-z])|[a-z][2379][a-z]/i;
-  return lat > ar && FRW.test(t) && !ARABIZI.test(t) ? 'fr' : 'ar';
+  if (ar >= lat && ar > 0) return 'ar';
+  if (ARABIZI.test(t)) return 'ar';
+  if (lat > ar && FRW.test(t)) return 'fr';
+  return ''; // ما بانتش (أسماء، أرقام، ok…) → نخليو لغة المحادثة
 }
 const said = m.kind === 'audio' ? (geminiText('🎤 تفريغ الصوت') || '') : String(m.text || '');
-return [{ json: { ...m, user_text: userText.slice(0, 1500), lang: detectLang(said) } }];
+// نتفكرو لغة كل زبون (24 ساعة) باش رسالة فيها غير اسم ورقم ما تقلبش اللغة
+let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {}; }
+const LG = SD.langs || (SD.langs = {});
+for (const k of Object.keys(LG)) if (Date.now() - (LG[k].t || 0) > 864e5) delete LG[k];
+const det = detectLang(said);
+const lang = det || (LG[m.psid] || {}).l || 'ar';
+if (m.psid) LG[m.psid] = { l: lang, t: Date.now() };
+return [{ json: { ...m, user_text: userText.slice(0, 1500), lang } }];

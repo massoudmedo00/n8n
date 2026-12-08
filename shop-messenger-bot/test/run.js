@@ -100,7 +100,10 @@ v = run('x', { reply: 'نبيعو صباط شنوع تحب؟ الشنوة', acti
 check(v.reply.startsWith('نبيعو صباط واش تحب'), 'dialect keeps words: ' + v.reply);
 // كشف اللغة (msg_text)
 const msgCode = fs.readFileSync(path.join(__dirname, '../src/msg_text.js'), 'utf8');
-const lang = (text) => new Function('$', msgCode)((n) => ({ first: () => ({ json: { text, kind: 'text' } }), isExecuted: false }))[0].json.lang;
+const MSD = {};
+const lang = (text, psid = 'X' + Math.random()) => new Function('$', '$getWorkflowStaticData', msgCode)((n) => ({ first: () => ({ json: { text, kind: 'text', psid } }), isExecuted: false }), () => MSD)[0].json.lang;
+check(lang('Bonjour je veux la montre', 'Q1') === 'fr' && lang('Karim Bensalah, 0770 11 22 33', 'Q1') === 'fr', 'lang sticks to conversation (names only)');
+check(lang('Karim Bensalah, 0770 11 22 33', 'Q2') === 'ar' && lang('محمد، 0661', 'Q1') === 'ar', 'ambiguous new → ar; arabic switches');
 check(lang("Bonjour, c'est combien la livraison pour Oran svp ?") === 'fr', 'lang fr');
 check(lang('slm chhal sabat') === 'ar' && lang('wach kayen taille 42') === 'ar', 'arabizi → ar');
 check(lang('شحال الصباط') === 'ar' && lang('42') === 'ar', 'lang ar');
