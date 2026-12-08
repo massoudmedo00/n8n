@@ -6,15 +6,18 @@ const ctxCode = LIB + fs.readFileSync(path.join(__dirname, '../src/context.js'),
 const valCode = LIB + fs.readFileSync(path.join(__dirname, '../src/validate.js'), 'utf8');
 const rows = (tab) => { const [h, ...r] = T[tab]; return r.map((x) => ({ json: Object.fromEntries(h.map((k, i) => [k, x[i]])) })); };
 let orders = [];
-function run(text, aiOut) {
+let LANG = 'ar'; let FAIL = '';
+function run(text, aiOut, rawOut) {
   const nodes = {
-    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text } }],
+    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text, lang: LANG } }],
     'قراءة إعدادات المتجر': rows('Store'), 'قراءة المنتجات': rows('Products'), 'قراءة أسعار التوصيل': rows('Delivery'),
     'قراءة الطلبيات': orders.length ? orders.map((o) => ({ json: o })) : [{ json: {} }],
   };
-  const $ = (n) => ({ all: () => nodes[n], first: () => nodes[n][0] });
-  nodes['5. تجهيز السياق'] = new Function('$', '$input', ctxCode)($, { all: () => [] });
-  const v = new Function('$', '$input', valCode)($, { first: () => ({ json: { output: JSON.stringify(aiOut) } }) })[0].json;
+  const $ = (n) => ({ all: (b) => (b ? (n === FAIL ? [{ json: { error: '503' } }] : []) : nodes[n]), first: () => nodes[n][0] });
+  const c = new Function('$', '$input', ctxCode)($, { all: () => [] });
+  if (!c.length) return null;
+  nodes['5. تجهيز السياق'] = c;
+  const v = new Function('$', '$input', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) })[0].json;
   if (v.write === 'order') { const i = orders.findIndex((o) => o['رقم_الطلبية'] === v.row['رقم_الطلبية']); if (i >= 0) Object.assign(orders[i], v.row); else orders.push({ ...v.row }); }
   return v;
 }
@@ -54,4 +57,37 @@ v = run('واه', { action: 'handoff', reason: 'جملة' });
 check(v.notify.includes('🙋'), 'notify handoff');
 const b = new Function('$', '$input', valCode)((n) => ({ first: () => ({ json: { psid: 'P1', products: [], delivery: [], my_orders: [], now: { date: '', time: '' }, store: {} } }) }), { first: () => ({ json: { error: 'x' } }) })[0].json;
 check(b.reply.includes('ضغط'), 'busy on AI error');
+
+// ===== جديد: فشل القراءة يوقف السياق (ما يتبعثش ردّين) =====
+FAIL = 'قراءة المنتجات'; check(run('x', { reply: 'y' }) === null, 'read failure stops pipeline'); FAIL = '';
+// JSON فيه سطر جديد خام وسط النص + وسط اسم المفتاح
+v = run('ساعة', null, '{"reply": "ماشي\n متوفرة عندنا هذي، بصح كاين ساعة رجالية", "\naction": "none", "show_product": "ساعة رجالية"}');
+check(v.reply === 'ماشي متوفرة عندنا هذي، بصح كاين ساعة رجالية' && v.action === 'none', 'raw newline repaired: ' + JSON.stringify(v.reply));
+// JSON مكسور كامل: نستخرجو الحقول
+v = run('x', null, '{"reply": "مرحبا", "action": "handoff", "reason": "جملة", "order": {"product": "عطر"');
+check(v.action === 'handoff' && v.write === 'handoff', 'broken json fields: ' + v.action);
+// الفرنسية: أسئلة وملخص بالفرنسية
+orders = []; LANG = 'fr';
+v = run('Je veux la montre', { action: 'draft_order', order: { product: 'ساعة رجالية', color: 'ذهبي', wilaya: 'Alger', delivery_type: 'domicile' } });
+check(/nom et prénom/.test(v.reply), 'fr ask name: ' + v.reply);
+v = run('Karim Benali, 0661 22 33 44, Kouba, cité 5 juillet bt 3', { action: 'draft_order', order: { product: 'ساعة رجالية', color: 'ذهبي', wilaya: '16', delivery_type: 'home', name: 'Karim Benali', phone: '0661 22 33 44', commune: 'Kouba', address: 'cité 5 juillet bt 3' } });
+check(v.write === 'order' && /Votre commande/.test(v.reply) && /On confirme/.test(v.reply), 'fr summary: ' + v.reply);
+// المساعد قال "confirmée" بلا action → نأكدو بصح
+v = run('oui', { reply: 'Parfait, votre commande est confirmée ✅', action: 'none' });
+check(v.write === 'order' && v.row['الحالة'] === 'مؤكدة' && /confirmée/.test(v.reply), 'fr claim→confirm: ' + v.write);
+LANG = 'ar';
+// ادعاء تأكيد بلا طلبية خلاص → ما نكذبوش
+orders = [];
+v = run('واه', { reply: 'تم تأكيد طلبيتك ✅', action: 'none' });
+check(v.write === 'none' && !/تم تأكيد/.test(v.reply), 'false confirm claim removed: ' + v.reply);
+// ادعاء إلغاء مع طلبية معلقة
+run('x', { action: 'draft_order', order: { product: 'عطر', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
+v = run('ألغيها من فضلك', { reply: 'تم إلغاء طلبيتك', action: 'none' });
+check(v.write === 'order' && v.row['الحالة'] === 'ملغاة', 'cancel claim→cancel');
+// كشف اللغة (msg_text)
+const msgCode = fs.readFileSync(path.join(__dirname, '../src/msg_text.js'), 'utf8');
+const lang = (text) => new Function('$', msgCode)((n) => ({ first: () => ({ json: { text, kind: 'text' } }), isExecuted: false }))[0].json.lang;
+check(lang("Bonjour, c'est combien la livraison pour Oran svp ?") === 'fr', 'lang fr');
+check(lang('slm chhal sabat') === 'ar' && lang('wach kayen taille 42') === 'ar', 'arabizi → ar');
+check(lang('شحال الصباط') === 'ar' && lang('42') === 'ar', 'lang ar');
 console.log(`\n${ok} ✅  ${bad} ❌`);

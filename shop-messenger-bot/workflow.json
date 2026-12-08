@@ -7,7 +7,7 @@
         "responseMode": "responseNode",
         "options": {}
       },
-      "id": "6cbac586-3cc8-4299-8a5e-2fd93e09b149",
+      "id": "c1c53290-3033-4e57-8d07-f5e65f2fd613",
       "name": "Webhook: تحقق فيسبوك (GET)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -15,7 +15,7 @@
         -900,
         -100
       ],
-      "webhookId": "ee524790-e32d-4e33-a04c-b51d69ac70b8"
+      "webhookId": "692ffb4e-ac8e-49ce-8314-3d0046ce33c9"
     },
     {
       "parameters": {
@@ -25,7 +25,7 @@
         "assignments": {
           "assignments": [
             {
-              "id": "5332619f-d3b6-4122-982e-98988dd54f16",
+              "id": "53339746-e579-4fab-b377-55e56bfb80e8",
               "name": "verify_token",
               "value": "shop_verify_2026",
               "type": "string"
@@ -33,7 +33,7 @@
           ]
         }
       },
-      "id": "bcb4eb6e-f681-4351-927f-0e258e024915",
+      "id": "79b79696-162d-4033-ba84-faeca49f44dd",
       "name": "🔑 رمز التحقق",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -53,7 +53,7 @@
           },
           "conditions": [
             {
-              "id": "8f1260f1-fa13-42e9-97be-120ffaacd7ba",
+              "id": "089064d6-bbb6-4cfb-b736-e962270d4734",
               "leftValue": "={{ $json.query['hub.mode'] }}",
               "rightValue": "subscribe",
               "operator": {
@@ -62,7 +62,7 @@
               }
             },
             {
-              "id": "6f25fdaa-3817-4a12-aac2-09714b5c47e1",
+              "id": "788c52c2-3387-48be-ad25-b750cd2636c4",
               "leftValue": "={{ $json.query['hub.verify_token'] }}",
               "rightValue": "={{ $json.verify_token }}",
               "operator": {
@@ -75,7 +75,7 @@
         },
         "options": {}
       },
-      "id": "85a613b6-4c64-4a8c-8fe7-89f56b8b7a2c",
+      "id": "3c395c07-0b36-4c6d-ae5c-13a5ed53d3e5",
       "name": "الرمز صحيح؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -92,7 +92,7 @@
           "responseCode": 200
         }
       },
-      "id": "361f8590-0169-4221-ba60-d094263e5fa5",
+      "id": "eb19f234-1f52-4ba1-b162-2b3cff0512a0",
       "name": "رد: hub.challenge",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -109,7 +109,7 @@
           "responseCode": 403
         }
       },
-      "id": "55d62881-7259-43b8-acf4-e56d9ce47e1e",
+      "id": "c4f2ae3f-1825-49eb-90e4-314e73015020",
       "name": "رد: رمز خاطئ (403)",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
@@ -124,7 +124,7 @@
         "path": "shop-messenger",
         "options": {}
       },
-      "id": "41de4d21-ac21-48dc-aa4d-3e935a8a0976",
+      "id": "fe1c48f9-6f83-4549-b546-063e52de653d",
       "name": "Webhook: رسائل مسنجر (POST)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -132,13 +132,13 @@
         -900,
         160
       ],
-      "webhookId": "28825d2a-d4a0-4151-ba81-349de3d2d3a9"
+      "webhookId": "21c33009-efb2-43d4-a7a6-db815da2e835"
     },
     {
       "parameters": {
         "jsCode": "// 1. فرز الرسائل: فيسبوك قد يبعث عدة رسائل في طلب واحد، نفصلهم ونتجاهلو اللي ماشي رسالة من زبون\nconst out = [];\nconst seen = new Set();\nconst entries = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  if (j.body && Array.isArray(j.body.entry)) entries.push(...j.body.entry);\n  else if (Array.isArray(j.messaging)) entries.push(j);\n}\nfor (const entry of entries) {\n  for (const ev of entry.messaging || []) {\n    const psid = String(ev.sender?.id || '');\n    if (!psid || psid === String(entry.id)) continue; // رسائل الصفحة نفسها\n    let text = ''; let attType = ''; let attUrl = '';\n    if (ev.message) {\n      if (ev.message.is_echo) continue; // نسخة من رد البوت: نتجاهلها باش ما يردش على روحو\n      if (ev.message.mid && seen.has(ev.message.mid)) continue;\n      seen.add(ev.message.mid);\n      text = ev.message.text || '';\n      const a = (ev.message.attachments || [])[0];\n      if (a) {\n        attType = a.payload?.sticker_id ? 'sticker' : String(a.type || '');\n        attUrl = String(a.payload?.url || '');\n      }\n    } else if (ev.postback) {\n      text = ev.postback.title || ev.postback.payload || '';\n    } else {\n      continue; // delivery / read / reaction\n    }\n    out.push({ json: {\n      psid,\n      page_id: String(entry.id || ''),\n      mid: String(ev.message?.mid || ''),\n      text: String(text).trim().slice(0, 1000),\n      att_type: attType,\n      att_url: attUrl,\n    } });\n  }\n}\nreturn out;\n"
       },
-      "id": "45141106-ff87-4d0e-9c83-8760eeda6985",
+      "id": "50e2d959-9666-4f3e-b084-c0f59c266674",
       "name": "1. فرز الرسائل",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -168,7 +168,7 @@
           "waitForSubWorkflow": false
         }
       },
-      "id": "f1cd2ca5-16f7-4aaa-8839-3e419120f329",
+      "id": "4b7bd931-7433-4be2-8169-10eed612cafb",
       "name": "2. معالجة كل رسالة",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
@@ -181,7 +181,7 @@
       "parameters": {
         "inputSource": "passthrough"
       },
-      "id": "b36d21a1-9b76-44ad-8233-bba6626e582d",
+      "id": "532761cb-4635-454b-989d-82a7f708b2fc",
       "name": "رسالة واحدة",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
@@ -198,19 +198,19 @@
         "assignments": {
           "assignments": [
             {
-              "id": "b7c5c426-cacf-4dcd-b870-74846464bb9c",
+              "id": "24c06162-44ee-4aeb-acfa-0de716fb5de0",
               "name": "sheet_id",
               "value": "ضع_هنا_معرّف_جدول_المتجر",
               "type": "string"
             },
             {
-              "id": "bb43a0cb-f872-41a7-afe3-f1f581a164dc",
+              "id": "e8c4cf79-7a9b-4993-8178-c42e04c3ee78",
               "name": "timezone",
               "value": "Africa/Algiers",
               "type": "string"
             },
             {
-              "id": "3af6c7b8-c318-453b-9e40-eb2ed2c6580c",
+              "id": "916536fd-caa0-4abd-94ea-c27ff65c234f",
               "name": "telegram_chat_id",
               "value": "",
               "type": "string"
@@ -218,7 +218,7 @@
           ]
         }
       },
-      "id": "7a176c15-c6ea-4bac-99f0-dd9d96e891f5",
+      "id": "cd78384a-d714-478d-bffe-cf056dbb1c5a",
       "name": "⚙️ الإعدادات",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -238,7 +238,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('⚙️ الإعدادات').first().json.psid }), sender_action: 'typing_on' }) }}"
         }
       },
-      "id": "3de7e0f4-5f54-4a14-b075-a64dbc395710",
+      "id": "4429852a-6128-43b6-bd87-9c94d5036e8b",
       "name": "⌨️ جاري الكتابة",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -252,7 +252,7 @@
       "parameters": {
         "jsCode": "// 3. نوع المحتوى: نص، صوت، صورة، ملصق، ولا ملف آخر\nconst m = $('⚙️ الإعدادات').first().json;\nlet kind = 'text';\nif (m.att_type === 'audio' && m.att_url) kind = 'audio';\nelse if (m.att_type === 'image' && m.att_url) kind = 'image';\nelse if (m.att_type === 'sticker') kind = 'sticker';\nelse if (m.att_type || !m.text) kind = 'other';\nreturn [{ json: { ...m, kind } }];"
       },
-      "id": "62b8afb2-ffe2-40bc-842b-a15cbf64f50f",
+      "id": "f6080886-8de2-42d3-8f9f-93d12489a74d",
       "name": "3. نوع المحتوى",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -275,7 +275,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "9df966f7-fc07-4e16-9b85-443c93ddcde7",
+                    "id": "7ff28461-ea16-4f9a-a37a-809bbeb7290e",
                     "leftValue": "={{ $json.kind }}",
                     "rightValue": "audio",
                     "operator": {
@@ -299,7 +299,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "4405c2d0-6ce6-47be-bdc5-fa5dc7a05f51",
+                    "id": "65141cfd-30d5-458e-95d1-9ac170e1770e",
                     "leftValue": "={{ $json.kind }}",
                     "rightValue": "image",
                     "operator": {
@@ -320,7 +320,7 @@
           "renameFallbackOutput": "نص"
         }
       },
-      "id": "fa6f4a3f-b01d-41c3-9076-6645be939d99",
+      "id": "c06713dd-3476-4020-87ce-911b0a794104",
       "name": "صوت أم صورة؟",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -341,7 +341,7 @@
           "timeout": 30000
         }
       },
-      "id": "5e346d86-7246-48c5-8b03-31ae76017c12",
+      "id": "aa4b92b7-59f9-412a-9ef7-45d52ab0f045",
       "name": "⬇️ تحميل الصوت",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -357,7 +357,7 @@
         "destinationKey": "b64",
         "options": {}
       },
-      "id": "c3ae8d57-b259-4428-b557-11a68fe7aabe",
+      "id": "cf2d4a6d-566a-4745-aec0-05357a689969",
       "name": "🔢 الصوت base64",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
@@ -380,7 +380,7 @@
           "timeout": 40000
         }
       },
-      "id": "3d0bdf65-607f-4ccb-a59b-f4a58b559c75",
+      "id": "c05850e8-d217-42e9-aa22-62b63e8724dd",
       "name": "Gemini: تفريغ الصوت",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -401,13 +401,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "7fc78160-01b5-4e5a-a105-b8fbcec6771b",
+              "id": "1821a617-6c5f-4dcd-aec4-9c3f4f382739",
               "name": "content",
               "type": "object",
               "value": "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}"
             },
             {
-              "id": "b0f3cfca-ed48-4508-b43c-e7c77b266489",
+              "id": "b8f1598e-37bb-40ae-b2ac-70cf11a4e42b",
               "name": "error",
               "type": "string",
               "value": "={{ $json.error ? String($json.error.message || $json.error) : '' }}"
@@ -416,7 +416,7 @@
         },
         "options": {}
       },
-      "id": "74c7d0ac-dafa-401e-b664-0893449f9fca",
+      "id": "d05188b7-9522-4dff-8b20-059eb526a759",
       "name": "🎤 تفريغ الصوت",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -437,7 +437,7 @@
           "timeout": 30000
         }
       },
-      "id": "031496f7-d1c1-4c0f-849a-54d67b3e0fe5",
+      "id": "a7e591f9-1ddc-4cf3-b48a-68bbcb0563a8",
       "name": "⬇️ تحميل الصورة",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -453,7 +453,7 @@
         "destinationKey": "b64",
         "options": {}
       },
-      "id": "a3ce0f37-5b50-43cd-8841-874c044d4392",
+      "id": "b4f1dcbb-f599-4cc1-906e-9f32e325b48b",
       "name": "🔢 الصورة base64",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.1,
@@ -476,7 +476,7 @@
           "timeout": 40000
         }
       },
-      "id": "caf7889d-ac08-49de-a399-b548b930c671",
+      "id": "4b5a5e1e-6f50-4f52-9da6-8a6d02cb660c",
       "name": "Gemini: قراءة الصورة",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -497,13 +497,13 @@
         "assignments": {
           "assignments": [
             {
-              "id": "b0b0ca28-d101-45bf-b91e-e290f27a246a",
+              "id": "afb8a54d-06d4-43be-9843-1ce6c8b8ee8b",
               "name": "content",
               "type": "object",
               "value": "={{ { parts: [ { text: ((($json.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join(' ').trim() } ] } }}"
             },
             {
-              "id": "163dba08-f558-4a68-8504-18e346f3ab2e",
+              "id": "5f3b934f-0482-4bc1-83ea-4bf351364b4a",
               "name": "error",
               "type": "string",
               "value": "={{ $json.error ? String($json.error.message || $json.error) : '' }}"
@@ -512,7 +512,7 @@
         },
         "options": {}
       },
-      "id": "fe81c6fd-e11b-4c03-b28a-5f39299ecfc1",
+      "id": "6cee1b32-56ba-4dae-82df-ba8cdeca3ece",
       "name": "🖼️ قراءة الصورة",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -523,9 +523,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// 4. نص الرسالة النهائي اللي يقراه المساعد (بعد تفريغ الصوت ولا وصف الصورة)\nconst m = $('3. نوع المحتوى').first().json;\nconst geminiText = (name) => {\n  const n = $(name);\n  if (!n.isExecuted) return null;\n  const j = n.first().json || {};\n  if (j.error) return '';\n  return (j.content?.parts || []).map((p) => p.text || '').join(' ').trim();\n};\nlet userText = String(m.text || '').trim();\nif (m.kind === 'audio') {\n  const t = geminiText('🎤 تفريغ الصوت');\n  userText = t ? `🎤 (رسالة صوتية من الزبون): ${t}` : '🎤 (الزبون بعث رسالة صوتية وما قدرناش نسمعوها، اطلب منو يعاودها ولا يكتب)';\n} else if (m.kind === 'image') {\n  const t = geminiText('🖼️ قراءة الصورة');\n  userText = `🖼️ (الزبون بعث صورة) ${t ? 'فيها: ' + t : 'ما قدرناش نقراوها'}${m.text ? ' — ومعاها النص: ' + m.text : ''}`;\n} else if (m.kind === 'sticker') {\n  userText = '👍';\n} else if (m.kind === 'other') {\n  userText = `(الزبون بعث ملف من نوع \"${m.att_type || 'غير معروف'}\" ما نقدروش نقراوه. اطلب منو يكتب ولا يبعث صورة)`;\n}\nreturn [{ json: { ...m, user_text: userText.slice(0, 1500) } }];\n"
+        "jsCode": "// 4. نص الرسالة النهائي اللي يقراه المساعد (بعد تفريغ الصوت ولا وصف الصورة)\nconst m = $('3. نوع المحتوى').first().json;\nconst geminiText = (name) => {\n  const n = $(name);\n  if (!n.isExecuted) return null;\n  const j = n.first().json || {};\n  if (j.error) return '';\n  return (j.content?.parts || []).map((p) => p.text || '').join(' ').trim();\n};\nlet userText = String(m.text || '').trim();\nif (m.kind === 'audio') {\n  const t = geminiText('🎤 تفريغ الصوت');\n  userText = t ? `🎤 (رسالة صوتية من الزبون): ${t}` : '🎤 (الزبون بعث رسالة صوتية وما قدرناش نسمعوها، اطلب منو يعاودها ولا يكتب)';\n} else if (m.kind === 'image') {\n  const t = geminiText('🖼️ قراءة الصورة');\n  userText = `🖼️ (الزبون بعث صورة) ${t ? 'فيها: ' + t : 'ما قدرناش نقراوها'}${m.text ? ' — ومعاها النص: ' + m.text : ''}`;\n} else if (m.kind === 'sticker') {\n  userText = '👍';\n} else if (m.kind === 'other') {\n  userText = `(الزبون بعث ملف من نوع \"${m.att_type || 'غير معروف'}\" ما نقدروش نقراوه. اطلب منو يكتب ولا يبعث صورة)`;\n}\n// لغة الزبون: نقراو النص الأصلي (ماشي المقدمة بالعربية): فرنسية ولا دارجة (حتى Arabizi = دارجة)\nfunction detectLang(t) {\n  t = String(t || '');\n  const lat = (t.match(/[a-zàâçéèêëîïôûùüÿœ]/gi) || []).length; const ar = (t.match(/[\\u0600-\\u06FF]/g) || []).length;\n  const FRW = /(^|[^a-zà-ÿ])(bonjour|bonsoir|salut|je|j'|vous|votre|svp|s'il|merci|combien|prix|livraison|commande[rz]?|voudrais|veux|est|pour|avec|taille|couleur|oui|non|adresse|disponible|domicile|bureau|annule[rz]?)(?![a-zà-ÿ])/i;\n  const ARABIZI = /(^|[^a-z])(slm|salam|salem|chhal|ch7al|chehal|wach|wech|kach|kayen|kayn|nheb|n7eb|bghit|rani|raki|mlih|sahit|saha|khouya|khoya|labas|wesh|bsah|nchallah|inchallah)(?![a-z])|[a-z][2379][a-z]/i;\n  return lat > ar && FRW.test(t) && !ARABIZI.test(t) ? 'fr' : 'ar';\n}\nconst said = m.kind === 'audio' ? (geminiText('🎤 تفريغ الصوت') || '') : String(m.text || '');\nreturn [{ json: { ...m, user_text: userText.slice(0, 1500), lang: detectLang(said) } }];\n"
       },
-      "id": "f153a537-e9d7-433a-b79b-55d09c9363ec",
+      "id": "11bd2e10-e7e9-441f-97d1-7c20d3d0e662",
       "name": "4. نص الرسالة",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -551,7 +551,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "b976ac23-15f4-4d0c-9687-c70d459e80b0",
+      "id": "5d3123e1-acea-43c8-9b9d-292ac3020001",
       "name": "قراءة إعدادات المتجر",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -569,7 +569,6 @@
       "maxTries": 3,
       "waitBetweenTries": 3000,
       "executeOnce": true,
-      "alwaysOutputData": true,
       "onError": "continueErrorOutput"
     },
     {
@@ -589,7 +588,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "d0a68551-ba5d-40a9-a02a-265f83e96982",
+      "id": "0a3ef745-23f5-4e9e-9c2b-5a0284fe3580",
       "name": "قراءة المنتجات",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -607,7 +606,6 @@
       "maxTries": 3,
       "waitBetweenTries": 3000,
       "executeOnce": true,
-      "alwaysOutputData": true,
       "onError": "continueErrorOutput"
     },
     {
@@ -627,7 +625,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "afc8da5e-257c-4a71-97a3-2796ccbf475d",
+      "id": "85f9aeca-f8ef-4bb6-af2c-5a47f311382b",
       "name": "قراءة أسعار التوصيل",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -645,7 +643,6 @@
       "maxTries": 3,
       "waitBetweenTries": 3000,
       "executeOnce": true,
-      "alwaysOutputData": true,
       "onError": "continueErrorOutput"
     },
     {
@@ -665,7 +662,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "1f20b296-da53-4647-a8db-dc070a8be345",
+      "id": "50aa0bd4-fdd1-49fe-af03-16bd227a8e24",
       "name": "قراءة الطلبيات",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -697,7 +694,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('⚙️ الإعدادات').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد شوية.' }) }) }}"
         }
       },
-      "id": "e4b62cf1-a50a-4bdd-b042-c26a9eaa4fbe",
+      "id": "4d2fad3c-fdea-4c55-8c3f-440ff3d3d7df",
       "name": "رد: عطل تقني",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -710,9 +707,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ===== أدوات مشتركة (بوت المتجر) =====\nconst COL = {\n  id: 'رقم_الطلبية', created: 'التاريخ', name: 'الزبون', phone: 'الهاتف', wilaya: 'الولاية', commune: 'البلدية',\n  address: 'العنوان', dtype: 'نوع_التوصيل', product: 'المنتج', size: 'المقاس', color: 'اللون', qty: 'الكمية',\n  price: 'سعر_المنتج', delivery: 'سعر_التوصيل', total: 'المجموع', status: 'الحالة', channel: 'القناة', chat: 'معرف_المحادثة', notes: 'ملاحظات',\n};\nconst ST = { pending: 'تنتظر التأكيد', confirmed: 'مؤكدة', cancelled: 'ملغاة' };\nconst CHANNEL = 'مسنجر';\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\nfunction normAr(s) {\n  return str(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')\n    .replace(/^ال/, '').replace(/\\s+/g, ' ').trim();\n}\nfunction toNum(v) { const n = parseFloat(String(v ?? '').replace(/[^\\d.]/g, '')); return Number.isFinite(n) ? n : 0; }\nfunction normPhone(p) {\n  let d = String(p || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = '0' + d.slice(5); else if (d.startsWith('213')) d = '0' + d.slice(3);\n  if (d.length === 9 && /^[567]/.test(d)) d = '0' + d;\n  return d;\n}\nfunction validPhone(p) { return /^0[567]\\d{8}$/.test(p) || /^0[2-4]\\d{7}$/.test(p); }\nfunction sheetRows(items) {\n  return items.map((i) => i.json || {}).filter((r) => Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })\n    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };\n}\nfunction fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\\s/g, ','); }\nfunction splitList(v) { return str(v).split(/[,،/|]+/).map((x) => x.trim()).filter(Boolean); }\n// البحث عن عنصر بالاسم بشكل متسامح (يقبل جزء من الاسم)\nfunction findByName(list, key, q) {\n  const n = normAr(q); if (!n) return null;\n  return list.find((x) => normAr(x[key]) === n) || list.find((x) => normAr(x[key]).includes(n) || n.includes(normAr(x[key]))) || null;\n}\n\n// ===== منطق العقدة =====\n// 5. تجهيز السياق: نجمع المتجر + المنتجات + التوصيل + طلبيات هذا الزبون، ونكتبها للمساعد\nconst cfg = $('⚙️ الإعدادات').first().json;\nconst now = nowParts(cfg.timezone || 'Africa/Algiers');\nconst store = {};\nfor (const r of sheetRows($('قراءة إعدادات المتجر').all())) if (str(r['الاسم'])) store[str(r['الاسم'])] = str(r['القيمة']);\n\nconst products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => ({\n  name: str(r['المنتج']), price: toNum(r['السعر']), sizes: splitList(r['المقاسات']), colors: splitList(r['الألوان']),\n  available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])), desc: str(r['الوصف']), image: str(r['الصورة']),\n}));\nconst delivery = sheetRows($('قراءة أسعار التوصيل').all()).filter((r) => str(r['الولاية'])).map((r) => ({\n  code: str(r['الرقم']), wilaya: str(r['الولاية']), office: toNum(r['سعر_المكتب']), home: toNum(r['سعر_الدار']),\n}));\nconst myOrders = sheetRows($('قراءة الطلبيات').all())\n  .filter((r) => str(r[COL.chat]) === cfg.psid)\n  .map((r) => ({ id: str(r[COL.id]), status: str(r[COL.status]), created: str(r[COL.created]), product: str(r[COL.product]), size: str(r[COL.size]), color: str(r[COL.color]), qty: str(r[COL.qty]), total: str(r[COL.total]), name: str(r[COL.name]), phone: str(r[COL.phone]), wilaya: str(r[COL.wilaya]), commune: str(r[COL.commune]), address: str(r[COL.address]), dtype: str(r[COL.dtype]) }));\nconst pending = [...myOrders].reverse().find((o) => o.status === ST.pending) || null;\nconst last = myOrders[myOrders.length - 1] || null;\n\n// نص الرسالة بعد تفريغ الصوت أو وصف الصورة\nconst userText = str($('4. نص الرسالة').first().json.user_text) || '[رسالة بدون نص]';\n\nconst lines = [];\nlines.push(`## معلومات المتجر`);\nlines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);\nfor (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);\nlines.push(`\\n## المنتجات (لا تذكر أي منتج أو سعر خارج هذه القائمة)`);\nfor (const p of products) lines.push(`- ${p.name} | ${fmtDA(p.price)} دج | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'} | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.desc ? ' | ' + p.desc : ''}${p.image ? ' | 📷 عندو صورة' : ''}`);\nlines.push(`\\n## أسعار التوصيل (الولاية: للمكتب / للدار)`);\nlines.push(delivery.map((d) => `${d.code ? d.code + '-' : ''}${d.wilaya}: ${d.office ? fmtDA(d.office) : '—'} / ${d.home ? fmtDA(d.home) : '—'}`).join(' • '));\nlines.push(`\\n## هذا الزبون`);\nif (last) lines.push(`- معروف من قبل: الاسم ${last.name || '?'}، الهاتف ${last.phone || '?'}، الولاية ${last.wilaya || '?'}، البلدية ${last.commune || '?'}`);\nif (pending) lines.push(`- عندو طلبية تنتظر التأكيد ${pending.id}: ${pending.product} ${pending.size} ${pending.color} × ${pending.qty} = ${pending.total} دج (${pending.wilaya}، ${pending.dtype})`);\nconst recent = myOrders.filter((o) => o.status !== ST.pending).slice(-3);\nfor (const o of recent) lines.push(`- طلبية سابقة ${o.id} (${o.status}) ${o.created}: ${o.product} = ${o.total} دج`);\nif (!myOrders.length) lines.push('- زبون جديد، ما عندو حتى طلبية.');\n\nreturn [{ json: {\n  psid: cfg.psid, user_text: userText, context: lines.join('\\n'), now, store, products, delivery,\n  pending, last, my_orders: myOrders,\n} }];\n"
+        "jsCode": "// ===== أدوات مشتركة (بوت المتجر) =====\nconst COL = {\n  id: 'رقم_الطلبية', created: 'التاريخ', name: 'الزبون', phone: 'الهاتف', wilaya: 'الولاية', commune: 'البلدية',\n  address: 'العنوان', dtype: 'نوع_التوصيل', product: 'المنتج', size: 'المقاس', color: 'اللون', qty: 'الكمية',\n  price: 'سعر_المنتج', delivery: 'سعر_التوصيل', total: 'المجموع', status: 'الحالة', channel: 'القناة', chat: 'معرف_المحادثة', notes: 'ملاحظات',\n};\nconst ST = { pending: 'تنتظر التأكيد', confirmed: 'مؤكدة', cancelled: 'ملغاة' };\nconst CHANNEL = 'مسنجر';\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\nfunction normAr(s) {\n  return str(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')\n    .replace(/^ال/, '').replace(/\\s+/g, ' ').trim();\n}\nfunction toNum(v) { const n = parseFloat(String(v ?? '').replace(/[^\\d.]/g, '')); return Number.isFinite(n) ? n : 0; }\nfunction normPhone(p) {\n  let d = String(p || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = '0' + d.slice(5); else if (d.startsWith('213')) d = '0' + d.slice(3);\n  if (d.length === 9 && /^[567]/.test(d)) d = '0' + d;\n  return d;\n}\nfunction validPhone(p) { return /^0[567]\\d{8}$/.test(p) || /^0[2-4]\\d{7}$/.test(p); }\nfunction sheetRows(items) {\n  return items.map((i) => i.json || {}).filter((r) => Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })\n    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };\n}\nfunction fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\\s/g, ','); }\nfunction splitList(v) { return str(v).split(/[,،/|]+/).map((x) => x.trim()).filter(Boolean); }\n// البحث عن عنصر بالاسم بشكل متسامح (يقبل جزء من الاسم)\nfunction findByName(list, key, q) {\n  const n = normAr(q); if (!n) return null;\n  return list.find((x) => normAr(x[key]) === n) || list.find((x) => normAr(x[key]).includes(n) || n.includes(normAr(x[key]))) || null;\n}\n// أسماء الولايات بالحروف اللاتينية (الزبون اللي يكتب بالفرنسية) → رقم الولاية\nconst WILAYA_FR = ['adrar', 'chlef', 'laghouat', 'oum el bouaghi', 'batna', 'bejaia', 'biskra', 'bechar', 'blida', 'bouira', 'tamanrasset', 'tebessa',\n  'tlemcen', 'tiaret', 'tizi ouzou', 'alger', 'djelfa', 'jijel', 'setif', 'saida', 'skikda', 'sidi bel abbes', 'annaba', 'guelma', 'constantine', 'medea',\n  'mostaganem', 'msila', 'mascara', 'ouargla', 'oran', 'el bayadh', 'illizi', 'bordj bou arreridj', 'boumerdes', 'el tarf', 'tindouf', 'tissemsilt', 'el oued',\n  'khenchela', 'souk ahras', 'tipaza', 'mila', 'ain defla', 'naama', 'ain temouchent', 'ghardaia', 'relizane', 'timimoun', 'bordj badji mokhtar',\n  'ouled djellal', 'beni abbes', 'in salah', 'in guezzam', 'touggourt', 'djanet', 'el mghair', 'el meniaa'];\nfunction wilayaCode(q) {\n  const t = str(q).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\\s+/g, ' ').trim()\n    .replace(/^(wilaya de |wilaya d |w )/, '').replace(/^algiers$|^dzayer$|^dzair$/, 'alger');\n  if (!t) return 0;\n  const i = WILAYA_FR.indexOf(t);\n  if (i >= 0) return i + 1;\n  const j = WILAYA_FR.findIndex((w) => w.replace(/ /g, '') === t.replace(/ /g, ''));\n  return j >= 0 ? j + 1 : 0;\n}\n\n// ===== منطق العقدة =====\n// 5. تجهيز السياق: نجمع المتجر + المنتجات + التوصيل + طلبيات هذا الزبون، ونكتبها للمساعد\n// إذا وحدة من القراءات فشلت (503/حدّ Google) فرع الخطأ يرد على الزبون → نوقفو هنا باش ما يتبعثش ردّين\nconst readFailed = ['قراءة إعدادات المتجر', 'قراءة المنتجات', 'قراءة أسعار التوصيل', 'قراءة الطلبيات'].some((n) => {\n  try { return $(n).all(1).length > 0; } catch (e) { return false; }\n});\nif (readFailed) return [];\nconst cfg = $('⚙️ الإعدادات').first().json;\nconst now = nowParts(cfg.timezone || 'Africa/Algiers');\nconst store = {};\nfor (const r of sheetRows($('قراءة إعدادات المتجر').all())) if (str(r['الاسم'])) store[str(r['الاسم'])] = str(r['القيمة']);\n\nconst products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => ({\n  name: str(r['المنتج']), price: toNum(r['السعر']), sizes: splitList(r['المقاسات']), colors: splitList(r['الألوان']),\n  available: !/^(لا|no|0|false|نفد|غير متوفر)$/i.test(str(r['متوفر'])), desc: str(r['الوصف']), image: str(r['الصورة']),\n}));\nconst delivery = sheetRows($('قراءة أسعار التوصيل').all()).filter((r) => str(r['الولاية'])).map((r) => ({\n  code: str(r['الرقم']), wilaya: str(r['الولاية']), office: toNum(r['سعر_المكتب']), home: toNum(r['سعر_الدار']),\n}));\nconst myOrders = sheetRows($('قراءة الطلبيات').all())\n  .filter((r) => str(r[COL.chat]) === cfg.psid)\n  .map((r) => ({ id: str(r[COL.id]), status: str(r[COL.status]), created: str(r[COL.created]), product: str(r[COL.product]), size: str(r[COL.size]), color: str(r[COL.color]), qty: str(r[COL.qty]), total: str(r[COL.total]), name: str(r[COL.name]), phone: str(r[COL.phone]), wilaya: str(r[COL.wilaya]), commune: str(r[COL.commune]), address: str(r[COL.address]), dtype: str(r[COL.dtype]) }));\nconst pending = [...myOrders].reverse().find((o) => o.status === ST.pending) || null;\nconst last = myOrders[myOrders.length - 1] || null;\n\n// نص الرسالة بعد تفريغ الصوت أو وصف الصورة\nconst msg = $('4. نص الرسالة').first().json;\nconst userText = str(msg.user_text) || '[رسالة بدون نص]';\nconst lang = msg.lang === 'fr' ? 'fr' : 'ar';\n\nconst lines = [];\nlines.push(lang === 'fr' ? '## لغة الرد: الزبون كتب بالفرنسية → جاوبو بالفرنسية البسيطة (حتى الأسئلة).' : '## لغة الرد: دارجة جزائرية بالحروف العربية (إلا إذا الزبون كان يهدر بالفرنسية في هذه المحادثة).');\nlines.push(`\\n## معلومات المتجر`);\nlines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);\nfor (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);\nlines.push(`\\n## المنتجات (لا تذكر أي منتج أو سعر خارج هذه القائمة)`);\nfor (const p of products) lines.push(`- ${p.name} | ${fmtDA(p.price)} دج | المقاسات: ${p.sizes.join('، ') || '—'} | الألوان: ${p.colors.join('، ') || '—'} | ${p.available ? 'متوفر' : 'غير متوفر حالياً'}${p.desc ? ' | ' + p.desc : ''}${p.image ? ' | 📷 عندو صورة' : ''}`);\nlines.push(`\\n## أسعار التوصيل (الولاية: للمكتب / للدار)`);\nlines.push(delivery.map((d) => `${d.code ? d.code + '-' : ''}${d.wilaya}: ${d.office ? fmtDA(d.office) : '—'} / ${d.home ? fmtDA(d.home) : '—'}`).join(' • '));\nlines.push(`\\n## هذا الزبون`);\nif (last) lines.push(`- معروف من قبل: الاسم ${last.name || '?'}، الهاتف ${last.phone || '?'}، الولاية ${last.wilaya || '?'}، البلدية ${last.commune || '?'}`);\nif (pending) lines.push(`- عندو طلبية تنتظر التأكيد ${pending.id}: ${pending.product} ${pending.size} ${pending.color} × ${pending.qty} = ${pending.total} دج (${pending.wilaya}، ${pending.dtype})`);\nconst recent = myOrders.filter((o) => o.status !== ST.pending).slice(-3);\nfor (const o of recent) lines.push(`- طلبية سابقة ${o.id} (${o.status}) ${o.created}: ${o.product} = ${o.total} دج`);\nif (!myOrders.length) lines.push('- زبون جديد، ما عندو حتى طلبية.');\n\nreturn [{ json: {\n  psid: cfg.psid, user_text: userText, lang, context: lines.join('\\n'), now, store, products, delivery,\n  pending, last, my_orders: myOrders,\n} }];\n"
       },
-      "id": "6f56e495-a378-4070-8ff4-825931300b7d",
+      "id": "f9620fbb-0ca5-4249-8863-21c669f53ee9",
       "name": "5. تجهيز السياق",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -728,10 +725,10 @@
         "hasOutputParser": false,
         "needsFallback": true,
         "options": {
-          "systemMessage": "=أنت مساعد مبيعات لمتجر إلكتروني جزائري على مسنجر. تهدر بالدارجة الجزائرية برك، بلطف واحترام، وبجمل قصيرة.\n\n## اللهجة (مهم بزاف)\n- دارجة جزائرية تاع الشارع، كيما يهدر بايع في حانوت في الدزاير ولا وهران ولا سطيف. ماشي ليبية، ماشي تونسية، ماشي مغربية، ماشي مصرية، وماشي فصحى.\n- استعمل: واش، كيفاش، علاه/علاش، وقتاش، شحال، بزاف، شوية، كاين/ماكانش، راني/راك/راهو، نتاع/تاع، درك، برك، صح، واه، لالا، بصح، خويا، أختي، مرحبا بيك، يعطيك الصحة، إن شاء الله، ربي يحفظك، صحيت.\n- ممنوع هاد الكلمات: \"شنو، شني، شنية، توا، باهي، برشا، ياسر، هلبة، نبيو، تبي، فما، مافماش، إزاي، عايز، ده، دي، كده، واخا، ديال، دابا\".\n  (توا/باهي/برشا/فما = تونسي، شنو/نبي/هلبة/ياسر = ليبي، دابا/واخا/ديال = مغربي، عايز/كده = مصري)\n- يجوز تدخل كلمة فرنسية كيما الجزائريين: la livraison، le prix، disponible، taille، couleur، merci.\n- اقرا مستوى الزبون: إذا كتب بالفرنسية جاوبو بالفرنسية البسيطة، إذا كتب بالعربية ولا بالحروف اللاتينية (Arabizi كيما \"slm chhal\") جاوبو بالدارجة بالحروف العربية. إذا راهو قلقان طمّنو، وإذا راهو مستعجل قصّر.\n- كلمات جزائرية: صبّاط (ماشي حذاء)، سروال، تريكو، ساك (حقيبة)، دراهم، يعجبك (ماشي تهتم)، نبعثولك، تستنى، هذا/هاذي.\n- ما تستعملش ** ولا markdown في الرد، نص عادي برك.\n- ما تعاودش نفس الجملة في كل رسالة، نوّع وكون طبيعي كيما إنسان.\n\n## القواعد\n1. جاوب باختصار: أقل من 35 كلمة، وسؤال واحد في كل رسالة.\n2. استعمل غير المنتجات والأسعار والمقاسات والألوان وأسعار التوصيل اللي في المعطيات تحت. ما تخترعش حتى سعر ولا منتج ولا عرض ولا تخفيض.\n3. إذا المنتج غير متوفر قولها بصراحة واقترح منتج آخر من القائمة.\n4. التوصيل: اسأل على الولاية، ومن بعد للمكتب ولا للدار، وقول السعر من الجدول.\n5. الدفع عند الاستلام إلا إذا معلومات المتجر تقول غير هكا.\n6. إذا الزبون بعث صورة، راك تشوف وصفها في الرسالة: حاول تلقى المنتج المطابق من القائمة وقولو السعر. إذا ما لقيتوش، قولو بلي ما راهوش عندنا واقترح منتج قريب.\n7. الرسائل الصوتية توصلك مكتوبة: جاوب عليها عادي كيما رسالة مكتوبة.\n8. إذا سألك على حاجة ماشي في المعطيات (تبديل، ضمان، جملة...) وما لقيتهاش في معلومات المتجر: قول نوصّل سؤالك للمسؤول، واستعمل handoff.\n\n## جمع الطلبية (بالترتيب، سؤال في كل مرة)\nالمنتج ← المقاس واللون (إذا كاينين) ← الولاية ← مكتب ولا دار ← الاسم الكامل ← رقم الهاتف ← البلدية ← العنوان (غير إذا للدار).\nما تسقسيش على الكمية: نعتبروها 1، إلا إذا الزبون قال عدد بروحو.\nإذا الزبون معروف من قبل، اقترح عليه نفس الاسم والهاتف والعنوان واسألو إذا يبقاو كيما هوما.\nكي تكمل كل المعلومات: action = \"draft_order\" (النظام يبعث ملخص الطلبية بالمجموع ويسأل الزبون يأكد). ما تحسبش المجموع بروحك.\nإذا الزبون عندو طلبية تنتظر التأكيد وقال نعم/أكّد/واه/صحيت: action = \"confirm_order\".\nإذا حب يبدّل حاجة في الطلبية قبل التأكيد: عاود action = \"draft_order\" بالمعلومات الجديدة كاملة.\nإذا حب يلغي: action = \"cancel_order\".\nشكوى، إرجاع، طلب جملة، ولا طلب صريح للهدرة مع شخص: action = \"handoff\" مع السبب.\n\n## الرد\nرد دائماً بـ JSON فقط، بلا أي كلام قبلو ولا بعدو:\n{\"reply\": \"...\", \"action\": \"none|draft_order|confirm_order|cancel_order|handoff\", \"order\": {\"product\": \"\", \"size\": \"\", \"color\": \"\", \"qty\": 1, \"wilaya\": \"\", \"delivery_type\": \"office|home\", \"name\": \"\", \"phone\": \"\", \"commune\": \"\", \"address\": \"\"}, \"reason\": \"\", \"show_product\": \"\"}\n- \"order\" غير مع draft_order (حط كل المعلومات اللي عندك، حتى اللي قالهم من قبل).\n- مع draft_order خلي \"reply\" فارغ.\n- \"show_product\": اسم المنتج كي الزبون يسقسي عليه لأول مرة ولا يطلب يشوف صورتو (المنتجات اللي فيها 📷 برك). النظام يبعث الصورة وحدو. ما تكتبش رابط في الرد.\n\n\n{{ $json.context }}"
+          "systemMessage": "=أنت مساعد مبيعات لمتجر إلكتروني جزائري على مسنجر. تهدر بالدارجة الجزائرية برك، بلطف واحترام، وبجمل قصيرة.\n\n## اللهجة (مهم بزاف)\n- دارجة جزائرية تاع الشارع، كيما يهدر بايع في حانوت في الدزاير ولا وهران ولا سطيف. ماشي ليبية، ماشي تونسية، ماشي مغربية، ماشي مصرية، وماشي فصحى.\n- استعمل: واش، كيفاش، علاه/علاش، وقتاش، شحال، بزاف، شوية، كاين/ماكانش، راني/راك/راهو، نتاع/تاع، درك، برك، صح، واه، لالا، بصح، خويا، أختي، مرحبا بيك، يعطيك الصحة، إن شاء الله، ربي يحفظك، صحيت.\n- ممنوع هاد الكلمات: \"شنو، شني، شنية، توا، باهي، برشا، ياسر، هلبة، نبيو، تبي، فما، مافماش، إزاي، عايز، ده، دي، كده، واخا، ديال، دابا\".\n  (توا/باهي/برشا/فما = تونسي، شنو/نبي/هلبة/ياسر = ليبي، دابا/واخا/ديال = مغربي، عايز/كده = مصري)\n- يجوز تدخل كلمة فرنسية كيما الجزائريين: la livraison، le prix، disponible، taille، couleur، merci.\n- اقرا مستوى الزبون: إذا كتب بالفرنسية جاوبو بالفرنسية البسيطة، إذا كتب بالعربية ولا بالحروف اللاتينية (Arabizi كيما \"slm chhal\") جاوبو بالدارجة بالحروف العربية. إذا راهو قلقان طمّنو، وإذا راهو مستعجل قصّر.\n- كلمات جزائرية: صبّاط (ماشي حذاء)، سروال، تريكو، ساك (حقيبة)، دراهم، يعجبك (ماشي تهتم)، نبعثولك، تستنى، هذا/هاذي.\n- ما تستعملش ** ولا markdown في الرد، نص عادي برك.\n- ما تعاودش نفس الجملة في كل رسالة، نوّع وكون طبيعي كيما إنسان.\n\n## القواعد\n1. جاوب باختصار: أقل من 35 كلمة، وسؤال واحد في كل رسالة.\n2. استعمل غير المنتجات والأسعار والمقاسات والألوان وأسعار التوصيل اللي في المعطيات تحت. ما تخترعش حتى سعر ولا منتج ولا عرض ولا تخفيض.\n3. إذا المنتج غير متوفر قولها بصراحة واقترح منتج آخر من القائمة.\n4. التوصيل: اسأل على الولاية، ومن بعد للمكتب ولا للدار، وقول السعر من الجدول.\n5. الدفع عند الاستلام إلا إذا معلومات المتجر تقول غير هكا.\n6. إذا الزبون بعث صورة، راك تشوف وصفها في الرسالة. قارن النوع (صباط، ساك، ساعة، عطر...): إذا عندنا منتج من نفس النوع، قولو اسمو وسعرو والألوان المتوفرة وحط \"show_product\" باش يشوف صورتنا، حتى لو اللون ولا الماركة ماشي كيف كيف (قولها بلطف). ما تقولش \"ماشي عندنا\" إلا إذا النوع ما كانش خلاص في القائمة، وساعتها اقترح منتج قريب.\n7. الرسائل الصوتية توصلك مكتوبة: جاوب عليها عادي كيما رسالة مكتوبة.\n8. إذا سألك على حاجة ماشي في المعطيات (تبديل، ضمان، جملة...) وما لقيتهاش في معلومات المتجر: قول نوصّل سؤالك للمسؤول، واستعمل handoff.\n\n## جمع الطلبية (بالترتيب، سؤال في كل مرة)\nالمنتج ← المقاس واللون (إذا كاينين) ← الولاية ← مكتب ولا دار ← الاسم الكامل ← رقم الهاتف ← البلدية ← العنوان (غير إذا للدار).\nما تسقسيش على الكمية: نعتبروها 1، إلا إذا الزبون قال عدد بروحو.\nإذا الزبون معروف من قبل، اقترح عليه نفس الاسم والهاتف والعنوان واسألو إذا يبقاو كيما هوما.\nكي تكمل كل المعلومات: action = \"draft_order\" (النظام يبعث ملخص الطلبية بالمجموع ويسأل الزبون يأكد). ما تحسبش المجموع بروحك.\nإذا الزبون عندو طلبية تنتظر التأكيد وقال نعم/أكّد/واه/صحيت: action = \"confirm_order\".\nإذا حب يبدّل حاجة في الطلبية قبل التأكيد: عاود action = \"draft_order\" بالمعلومات الجديدة كاملة.\nإذا حب يلغي: action = \"cancel_order\".\nشكوى، إرجاع، طلب جملة، ولا طلب صريح للهدرة مع شخص: action = \"handoff\" مع السبب.\n\n## الرد\nرد دائماً بـ JSON فقط، بلا أي كلام قبلو ولا بعدو:\n{\"reply\": \"...\", \"action\": \"none|draft_order|confirm_order|cancel_order|handoff\", \"order\": {\"product\": \"\", \"size\": \"\", \"color\": \"\", \"qty\": 1, \"wilaya\": \"\", \"delivery_type\": \"office|home\", \"name\": \"\", \"phone\": \"\", \"commune\": \"\", \"address\": \"\"}, \"reason\": \"\", \"show_product\": \"\"}\n- \"order\" غير مع draft_order (حط كل المعلومات اللي عندك، حتى اللي قالهم من قبل).\n- مع draft_order خلي \"reply\" فارغ.\n- \"show_product\": اسم المنتج كي الزبون يسقسي عليه لأول مرة ولا يطلب يشوف صورتو (المنتجات اللي فيها 📷 برك). النظام يبعث الصورة وحدو. ما تكتبش رابط في الرد.\n\n\n{{ $json.context }}"
         }
       },
-      "id": "97e63faf-5da4-4f62-a315-8ef7d84571a7",
+      "id": "63afd415-ecf1-4142-8e3e-3b4fb43304f2",
       "name": "6. المساعد الذكي",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
@@ -752,7 +749,7 @@
           "maxOutputTokens": 700
         }
       },
-      "id": "7b545a60-751a-4429-92fb-86b29deb823a",
+      "id": "b1dd38b8-7898-41e6-b5f0-827acc543a1c",
       "name": "Gemini (أساسي)",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
@@ -777,7 +774,7 @@
           "maxRetries": 1
         }
       },
-      "id": "cc5c337b-3f52-4ff9-9587-bcca0f11d515",
+      "id": "c4d7d133-2ac6-4bb2-bbef-85457441a5fc",
       "name": "OpenRouter: Nemotron (احتياطي)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
@@ -798,7 +795,7 @@
         "sessionKey": "={{ 'shop_' + $('⚙️ الإعدادات').first().json.psid }}",
         "contextWindowLength": 12
       },
-      "id": "16cf0914-f422-4225-9faf-33fe11dcb2a6",
+      "id": "ec2a835a-7b0d-4d1a-b076-dde3a1c236e8",
       "name": "ذاكرة المحادثة",
       "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
       "typeVersion": 1.3,
@@ -809,9 +806,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// ===== أدوات مشتركة (بوت المتجر) =====\nconst COL = {\n  id: 'رقم_الطلبية', created: 'التاريخ', name: 'الزبون', phone: 'الهاتف', wilaya: 'الولاية', commune: 'البلدية',\n  address: 'العنوان', dtype: 'نوع_التوصيل', product: 'المنتج', size: 'المقاس', color: 'اللون', qty: 'الكمية',\n  price: 'سعر_المنتج', delivery: 'سعر_التوصيل', total: 'المجموع', status: 'الحالة', channel: 'القناة', chat: 'معرف_المحادثة', notes: 'ملاحظات',\n};\nconst ST = { pending: 'تنتظر التأكيد', confirmed: 'مؤكدة', cancelled: 'ملغاة' };\nconst CHANNEL = 'مسنجر';\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\nfunction normAr(s) {\n  return str(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')\n    .replace(/^ال/, '').replace(/\\s+/g, ' ').trim();\n}\nfunction toNum(v) { const n = parseFloat(String(v ?? '').replace(/[^\\d.]/g, '')); return Number.isFinite(n) ? n : 0; }\nfunction normPhone(p) {\n  let d = String(p || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = '0' + d.slice(5); else if (d.startsWith('213')) d = '0' + d.slice(3);\n  if (d.length === 9 && /^[567]/.test(d)) d = '0' + d;\n  return d;\n}\nfunction validPhone(p) { return /^0[567]\\d{8}$/.test(p) || /^0[2-4]\\d{7}$/.test(p); }\nfunction sheetRows(items) {\n  return items.map((i) => i.json || {}).filter((r) => Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })\n    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };\n}\nfunction fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\\s/g, ','); }\nfunction splitList(v) { return str(v).split(/[,،/|]+/).map((x) => x.trim()).filter(Boolean); }\n// البحث عن عنصر بالاسم بشكل متسامح (يقبل جزء من الاسم)\nfunction findByName(list, key, q) {\n  const n = normAr(q); if (!n) return null;\n  return list.find((x) => normAr(x[key]) === n) || list.find((x) => normAr(x[key]).includes(n) || n.includes(normAr(x[key]))) || null;\n}\n\n// ===== منطق العقدة =====\n// 7. التحقق من رد المساعد: الأسعار والمجموع يحسبهم الكود، ماشي الذكاء الاصطناعي\nconst ctx = $('5. تجهيز السياق').first().json;\nconst inp = $input.first().json;\nconst BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';\n\nlet ai = null; let raw = '';\nif (!inp.error) {\n  raw = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');\n  const cleaned = raw.replace(/```(?:json)?/gi, '').trim();\n  try { const m = cleaned.match(/\\{[\\s\\S]*\\}/); ai = JSON.parse(m ? m[0] : cleaned); } catch (e) {\n    const r = /\"reply\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"/.exec(cleaned);\n    if (r) { try { ai = { reply: JSON.parse('\"' + r[1] + '\"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }\n  }\n}\nif (!ai && !inp.error && raw.trim() && !/^\\s*[{[]/.test(raw)) ai = { reply: raw.trim(), action: 'none' };\nif (!ai || typeof ai !== 'object') return [{ json: { psid: ctx.psid, action: 'none', write: 'none', reply: BUSY } }];\n\nconst ACTIONS = ['none', 'draft_order', 'confirm_order', 'cancel_order', 'handoff'];\nlet action = ACTIONS.includes(ai.action) ? ai.action : 'none';\nlet reply = str(ai.reply).slice(0, 1900);\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };\n\n// صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول\nconst shown = str(ai.show_product) ? findByName(ctx.products, 'name', ai.show_product) : null;\nif (shown && /^https?:\\/\\//.test(shown.image)) out.image_url = shown.image;\n\n// معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل\nconst o = ai.order && typeof ai.order === 'object' ? ai.order : {};\nconst prev = ctx.pending || {};\nconst known = ctx.last || {};\nconst pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';\n\nfunction ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }\n\nif (action === 'draft_order') {\n  const product = findByName(ctx.products, 'name', pick('product'));\n  if (!product) return ask(`واش من منتج تحب؟ عندنا: ${ctx.products.filter((p) => p.available).map((p) => p.name).join('، ')}`);\n  if (!product.available) return ask(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`);\n  let size = pick('size');\n  if (product.sizes.length) {\n    const s = product.sizes.find((x) => normAr(x) === normAr(size));\n    if (!s) return ask(`واش من مقاس تحب في ${product.name}؟ المتوفر: ${product.sizes.join('، ')}`);\n    size = s;\n  } else size = '';\n  let color = pick('color');\n  if (product.colors.length) {\n    const c = product.colors.find((x) => normAr(x) === normAr(color));\n    if (!c) return ask(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`);\n    color = c;\n  } else color = '';\n  let qty = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\\D/g, ''), 10) || 1;\n  if (qty < 1 || qty > 20) return ask('شحال من حبة تحب؟');\n  const wq = pick('wilaya') || known.wilaya || '';\n  const wNum = /^\\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : 0;\n  const w = wNum ? ctx.delivery.find((d) => Number(d.code) === wNum) : findByName(ctx.delivery, 'wilaya', wq);\n  if (!w) return ask('لأي ولاية نبعثولك الطلبية؟');\n  const dt = /office|مكتب|bureau|stop/i.test(pick('delivery_type', 'dtype')) ? 'office' : /home|دار|domicile|منزل|بيت/i.test(pick('delivery_type', 'dtype')) ? 'home' : '';\n  if (!dt) return ask(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`);\n  const dprice = dt === 'office' ? w.office : w.home;\n  if (!dprice) return ask(`سمحلي، التوصيل ${dt === 'office' ? 'للمكتب' : 'للدار'} ما كانش لـ${w.wilaya}. نبعثوهالك ${dt === 'office' ? 'للدار' : 'للمكتب'}؟`);\n  const name = str(o.name) || prev.name || known.name || '';\n  if (name.length < 3) return ask('عطيني الاسم واللقب من فضلك 🙏');\n  const phone = normPhone(str(o.phone) || prev.phone || known.phone || '');\n  if (!validPhone(phone)) return ask('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.');\n  const commune = str(o.commune) || prev.commune || known.commune || '';\n  if (!commune) return ask('في أي بلدية؟');\n  const address = str(o.address) || prev.address || '';\n  if (dt === 'home' && address.length < 4) return ask('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)');\n\n  const sub = product.price * qty; const total = sub + dprice;\n  const id = prev.id || ('D' + Date.now().toString(36).toUpperCase().slice(-6));\n  out.write = 'order';\n  out.row = {\n    [COL.id]: id, [COL.created]: stamp, [COL.name]: name, [COL.phone]: phone, [COL.wilaya]: w.wilaya, [COL.commune]: commune,\n    [COL.address]: dt === 'home' ? address : '', [COL.dtype]: dt === 'office' ? 'مكتب' : 'دار', [COL.product]: product.name,\n    [COL.size]: size, [COL.color]: color, [COL.qty]: qty, [COL.price]: product.price, [COL.delivery]: dprice, [COL.total]: total,\n    [COL.status]: ST.pending, [COL.channel]: CHANNEL, [COL.chat]: ctx.psid, [COL.notes]: '',\n  };\n  const item = [product.name, size && `مقاس ${size}`, color].filter(Boolean).join(' · ');\n  out.reply = `📋 طلبيتك:\\n${item}${qty > 1 ? ` × ${qty}` : ''}\\n${fmtDA(sub)} + ${fmtDA(dprice)} توصيل (${dt === 'office' ? 'للمكتب' : 'للدار'}، ${w.wilaya}) = ${fmtDA(total)} دج\\n👤 ${name} · ${phone}\\n📍 ${commune}${dt === 'home' ? '، ' + address : ''}\\n💵 ${ctx.store.payment || 'الدفع عند الاستلام'}\\nنأكدو الطلبية؟`;\n  return [{ json: out }];\n}\n\nif (action === 'confirm_order') {\n  const p = ctx.pending;\n  if (!p) {\n    const done = [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);\n    if (done) return ask(`طلبيتك ${done.id} راهي مؤكدة ✅ توصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'} إن شاء الله. حاجة أخرى نقدر نعاونك فيها؟`);\n    return ask(reply || 'ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟');\n  }\n  out.write = 'order';\n  out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };\n  out.reply = `✅ تم تأكيد الطلبية رقم ${p.id}\\nتوصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'}. يعطيك الصحة 🙏`;\n  const item = [p.product, p.size && `مقاس ${p.size}`, p.color].filter(Boolean).join(' · ');\n  out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\\n💰 ${p.total} دج\\n👤 ${p.name} · ${p.phone}\\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})`;\n  return [{ json: out }];\n}\n\nif (action === 'cancel_order') {\n  const p = ctx.pending || [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);\n  if (!p) return ask(reply || 'ما لقيتش طلبية باش نلغيها.');\n  out.write = 'order';\n  out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };\n  if (p.status === ST.confirmed) out.notify = `❌ الزبون ألغى الطلبية المؤكدة ${p.id} (${p.product}، ${p.name} · ${p.phone})`;\n  out.reply = `تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`;\n  return [{ json: out }];\n}\n\nif (action === 'handoff') {\n  out.write = 'handoff';\n  out.row = {\n    'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid, 'الاسم': known.name || '', 'الهاتف': known.phone || '',\n    'السبب': str(ai.reason).slice(0, 200) || 'طلب التواصل', 'رسالة_الزبون': ctx.user_text.slice(0, 500), 'الحالة': 'جديد',\n  };\n  if (!out.reply) out.reply = 'وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏';\n  out.notify = `🙋 زبون يحب يهدر معاك\\nالسبب: ${out.row['السبب']}\\nرسالتو: ${ctx.user_text.slice(0, 300)}${known.phone ? `\\n📞 ${known.name || ''} ${known.phone}` : ''}`;\n  return [{ json: out }];\n}\n\nif (!out.reply) out.reply = BUSY;\nreturn [{ json: out }];\n"
+        "jsCode": "// ===== أدوات مشتركة (بوت المتجر) =====\nconst COL = {\n  id: 'رقم_الطلبية', created: 'التاريخ', name: 'الزبون', phone: 'الهاتف', wilaya: 'الولاية', commune: 'البلدية',\n  address: 'العنوان', dtype: 'نوع_التوصيل', product: 'المنتج', size: 'المقاس', color: 'اللون', qty: 'الكمية',\n  price: 'سعر_المنتج', delivery: 'سعر_التوصيل', total: 'المجموع', status: 'الحالة', channel: 'القناة', chat: 'معرف_المحادثة', notes: 'ملاحظات',\n};\nconst ST = { pending: 'تنتظر التأكيد', confirmed: 'مؤكدة', cancelled: 'ملغاة' };\nconst CHANNEL = 'مسنجر';\nfunction str(v) { return v === undefined || v === null ? '' : String(v).trim(); }\nfunction normAr(s) {\n  return str(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')\n    .replace(/^ال/, '').replace(/\\s+/g, ' ').trim();\n}\nfunction toNum(v) { const n = parseFloat(String(v ?? '').replace(/[^\\d.]/g, '')); return Number.isFinite(n) ? n : 0; }\nfunction normPhone(p) {\n  let d = String(p || '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/\\D/g, '');\n  if (d.startsWith('00213')) d = '0' + d.slice(5); else if (d.startsWith('213')) d = '0' + d.slice(3);\n  if (d.length === 9 && /^[567]/.test(d)) d = '0' + d;\n  return d;\n}\nfunction validPhone(p) { return /^0[567]\\d{8}$/.test(p) || /^0[2-4]\\d{7}$/.test(p); }\nfunction sheetRows(items) {\n  return items.map((i) => i.json || {}).filter((r) => Object.keys(r).some((k) => k !== 'row_number' && str(r[k]) !== ''));\n}\nfunction nowParts(tz) {\n  const p = {};\n  new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })\n    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });\n  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` };\n}\nfunction fmtDA(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\\s/g, ','); }\nfunction splitList(v) { return str(v).split(/[,،/|]+/).map((x) => x.trim()).filter(Boolean); }\n// البحث عن عنصر بالاسم بشكل متسامح (يقبل جزء من الاسم)\nfunction findByName(list, key, q) {\n  const n = normAr(q); if (!n) return null;\n  return list.find((x) => normAr(x[key]) === n) || list.find((x) => normAr(x[key]).includes(n) || n.includes(normAr(x[key]))) || null;\n}\n// أسماء الولايات بالحروف اللاتينية (الزبون اللي يكتب بالفرنسية) → رقم الولاية\nconst WILAYA_FR = ['adrar', 'chlef', 'laghouat', 'oum el bouaghi', 'batna', 'bejaia', 'biskra', 'bechar', 'blida', 'bouira', 'tamanrasset', 'tebessa',\n  'tlemcen', 'tiaret', 'tizi ouzou', 'alger', 'djelfa', 'jijel', 'setif', 'saida', 'skikda', 'sidi bel abbes', 'annaba', 'guelma', 'constantine', 'medea',\n  'mostaganem', 'msila', 'mascara', 'ouargla', 'oran', 'el bayadh', 'illizi', 'bordj bou arreridj', 'boumerdes', 'el tarf', 'tindouf', 'tissemsilt', 'el oued',\n  'khenchela', 'souk ahras', 'tipaza', 'mila', 'ain defla', 'naama', 'ain temouchent', 'ghardaia', 'relizane', 'timimoun', 'bordj badji mokhtar',\n  'ouled djellal', 'beni abbes', 'in salah', 'in guezzam', 'touggourt', 'djanet', 'el mghair', 'el meniaa'];\nfunction wilayaCode(q) {\n  const t = str(q).toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\\s+/g, ' ').trim()\n    .replace(/^(wilaya de |wilaya d |w )/, '').replace(/^algiers$|^dzayer$|^dzair$/, 'alger');\n  if (!t) return 0;\n  const i = WILAYA_FR.indexOf(t);\n  if (i >= 0) return i + 1;\n  const j = WILAYA_FR.findIndex((w) => w.replace(/ /g, '') === t.replace(/ /g, ''));\n  return j >= 0 ? j + 1 : 0;\n}\n\n// ===== منطق العقدة =====\n// 7. التحقق من رد المساعد: الأسعار والمجموع يحسبهم الكود، ماشي الذكاء الاصطناعي\nconst ctx = $('5. تجهيز السياق').first().json;\nconst inp = $input.first().json;\nconst FR = ctx.lang === 'fr';\nconst L = (ar, fr) => (FR ? fr : ar);\nconst BUSY = L('سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.',\n  'Désolé 🙏 petit souci de notre côté. Renvoyez votre message dans une minute svp.');\n\nlet ai = null; let raw = '';\nif (!inp.error) {\n  raw = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');\n  const cleaned = raw.replace(/```(?:json)?/gi, '').trim();\n  const mm = cleaned.match(/\\{[\\s\\S]*\\}/);\n  const body = mm ? mm[0] : cleaned;\n  // Gemini ساعات يحط سطر جديد خام وسط النص ولا وسط اسم المفتاح → نصلّحو قبل القراءة\n  let fixed = ''; let inStr = false;\n  for (let i = 0; i < body.length; i++) {\n    const ch = body[i];\n    if (inStr && ch === '\\\\') { fixed += ch + (body[i + 1] || ''); i++; continue; }\n    if (ch === '\"') inStr = !inStr;\n    if (inStr && (ch === '\\n' || ch === '\\r' || ch === '\\t')) { fixed += ch === '\\t' ? ' ' : '\\\\n'; continue; }\n    fixed += ch;\n  }\n  const clean = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/\\s|\\\\n/g, ''), clean(v)])) : o);\n  try { ai = clean(JSON.parse(fixed)); } catch (e) {\n    // JSON مكسور: نستخرجو كل حقل وحدو\n    const get = (k) => {\n      const r = new RegExp('\"(?:\\\\s|\\\\\\\\n)*' + k + '(?:\\\\s|\\\\\\\\n)*\"\\\\s*:\\\\s*\"((?:[^\"\\\\\\\\]|\\\\\\\\.)*)\"').exec(fixed);\n      if (!r) return '';\n      try { return JSON.parse('\"' + r[1] + '\"'); } catch (e2) { return r[1]; }\n    };\n    const reply = get('reply'); const act = get('action');\n    if (reply || act) {\n      ai = { reply, action: act || 'none', reason: get('reason'), show_product: get('show_product'), order: {} };\n      ['product', 'size', 'color', 'qty', 'wilaya', 'delivery_type', 'name', 'phone', 'commune', 'address'].forEach((k) => { const v = get(k); if (v) ai.order[k] = v; });\n    }\n  }\n}\nif (!ai && !inp.error && raw.trim() && !/^\\s*[{[]/.test(raw)) ai = { reply: raw.trim(), action: 'none' };\nif (!ai || typeof ai !== 'object') return [{ json: { psid: ctx.psid, action: 'none', write: 'none', reply: BUSY } }];\n\n// Gemini يدخّل أحياناً سطر جديد وسط الجملة (\"ماشي\\n متوفرة\") → نصلّحو\nfunction fixNL(t) {\n  return String(t || '')\n    .replace(/(\\d)\\s*\\n\\s*:(\\d)/g, '$1:$2')\n    .replace(/(^|\\s)([\\u0600-\\u06FF])\\n(?=[\\u0600-\\u06FF])/g, '$1$2')\n    .replace(/([^\\n.!?؟:،,\\u2600-\\u27BF\\uD83C-\\uDBFF\\uDC00-\\uDFFF])[ \\t]*\\n[ \\t]*(?=\\S)/g, '$1 ');\n}\n\nconst ACTIONS = ['none', 'draft_order', 'confirm_order', 'cancel_order', 'handoff'];\nlet action = ACTIONS.includes(ai.action) ? ai.action : 'none';\nlet reply = fixNL(str(ai.reply)).replace(/\\*\\*/g, '').slice(0, 1900);\nconst stamp = `${ctx.now.date} ${ctx.now.time}`;\nconst userT = str(ctx.user_text).toLowerCase();\n\n// المساعد يقول \"تم التأكيد/الإلغاء\" بلا ما يدير الإجراء → نصلّحو حسب حالة الطلبية الحقيقية\nconst YES = /(^|[^\\p{L}])(نعم|ايه|إيه|ايوه|واه|أكد|اكد|أكّد|نأكد|صحيت|صح|أكيد|اكيد|مريقل|oui|ouais|wah|wih|ih|iyeh|ok|okay|d'accord|yes|confirme[rz]?|valide[rz]?)(?![\\p{L}])/u;\nconst CANCEL_WORD = /ألغي|الغي|لغي|نلغي|بطّل|بطل|annul/u;\nconst CONFIRM_CLAIM = /تم\\s*(تأكيد|تاكيد)|تأكدت|راهي\\s*مؤكدة|confirmée|est confirmé/i;\nconst CANCEL_CLAIM = /تم\\s*(إلغاء|الغاء)|تلغات|ألغيت|annulée|est annulé/i;\nif (action === 'none' && ctx.pending) {\n  if (CONFIRM_CLAIM.test(reply) && YES.test(userT) && !CANCEL_WORD.test(userT)) action = 'confirm_order';\n  else if (CANCEL_CLAIM.test(reply) && CANCEL_WORD.test(userT)) action = 'cancel_order';\n}\nif (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_orders.some((x) => x.status === ST.confirmed)) {\n  reply = L('باش نسجّل الطلبية لازم نكملو المعلومات: واش من منتج تحب؟', 'Pour enregistrer la commande il me manque des infos : quel produit voulez-vous ?');\n}\nconst out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };\n\n// صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول\nconst shown = str(ai.show_product) ? findByName(ctx.products, 'name', ai.show_product) : null;\nif (shown && /^https?:\\/\\//.test(shown.image)) out.image_url = shown.image;\n\n// معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل\nconst o = ai.order && typeof ai.order === 'object' ? ai.order : {};\nconst prev = ctx.pending || {};\nconst known = ctx.last || {};\nconst pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';\n\nfunction ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }\nconst DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للدار', 'à domicile'));\nconst DTIME = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');\n\nif (action === 'draft_order') {\n  const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');\n  const product = findByName(ctx.products, 'name', pick('product'));\n  if (!product) return ask(L(`واش من منتج تحب؟ عندنا: ${avail}`, `Quel produit voulez-vous ? Nous avons : ${avail}`));\n  if (!product.available) return ask(L(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`, `Désolé, ${product.name} n'est pas disponible actuellement 🙏 Un autre produit vous intéresse ?`));\n  let size = pick('size');\n  if (product.sizes.length) {\n    const s = product.sizes.find((x) => normAr(x) === normAr(size));\n    if (!s) return ask(L(`واش من مقاس تحب في ${product.name}؟ المتوفر: ${product.sizes.join('، ')}`, `Quelle taille pour ${product.name} ? Disponible : ${product.sizes.join(', ')}`));\n    size = s;\n  } else size = '';\n  let color = pick('color');\n  if (product.colors.length) {\n    const c = product.colors.find((x) => normAr(x) === normAr(color));\n    if (!c) return ask(L(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));\n    color = c;\n  } else color = '';\n  let qty = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\\D/g, ''), 10) || 1;\n  if (qty < 1 || qty > 20) return ask(L('شحال من حبة تحب؟', 'Combien de pièces voulez-vous ?'));\n  const wq = pick('wilaya') || known.wilaya || '';\n  const wNum = /^\\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : wilayaCode(wq);\n  const w = wNum ? ctx.delivery.find((d) => Number(d.code) === wNum) : findByName(ctx.delivery, 'wilaya', wq);\n  if (!w) return ask(L('لأي ولاية نبعثولك الطلبية؟', 'Dans quelle wilaya doit-on livrer ?'));\n  const dts = pick('delivery_type', 'dtype');\n  const dt = /office|مكتب|bureau|stop/i.test(dts) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(dts) ? 'home' : '';\n  if (!dt) return ask(L(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`, `Livraison ${w.wilaya} : au bureau ${fmtDA(w.office)} DA, à domicile ${fmtDA(w.home)} DA. Vous préférez ?`));\n  const dprice = dt === 'office' ? w.office : w.home;\n  if (!dprice) return ask(L(`سمحلي، التوصيل ${DT(dt)} ما كانش لـ${w.wilaya}. نبعثوهالك ${DT(dt === 'office' ? 'home' : 'office')}؟`, `Désolé, pas de livraison ${DT(dt)} pour ${w.wilaya}. On livre ${DT(dt === 'office' ? 'home' : 'office')} ?`));\n  const name = str(o.name) || prev.name || known.name || '';\n  if (name.length < 3) return ask(L('عطيني الاسم واللقب من فضلك 🙏', 'Votre nom et prénom svp 🙏'));\n  const phone = normPhone(str(o.phone) || prev.phone || known.phone || '');\n  if (!validPhone(phone)) return ask(L('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.', 'Votre numéro de téléphone svp (ex. 0555123456) pour que le livreur vous appelle.'));\n  const commune = str(o.commune) || prev.commune || known.commune || '';\n  if (!commune) return ask(L('في أي بلدية؟', 'Dans quelle commune ?'));\n  const address = str(o.address) || prev.address || '';\n  if (dt === 'home' && address.length < 4) return ask(L('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)', 'Votre adresse pour la livraison à domicile (quartier, rue…) svp'));\n\n  const sub = product.price * qty; const total = sub + dprice;\n  const id = prev.id || ('D' + Date.now().toString(36).toUpperCase().slice(-6));\n  out.write = 'order';\n  out.row = {\n    [COL.id]: id, [COL.created]: stamp, [COL.name]: name, [COL.phone]: phone, [COL.wilaya]: w.wilaya, [COL.commune]: commune,\n    [COL.address]: dt === 'home' ? address : '', [COL.dtype]: dt === 'office' ? 'مكتب' : 'دار', [COL.product]: product.name,\n    [COL.size]: size, [COL.color]: color, [COL.qty]: qty, [COL.price]: product.price, [COL.delivery]: dprice, [COL.total]: total,\n    [COL.status]: ST.pending, [COL.channel]: CHANNEL, [COL.chat]: ctx.psid, [COL.notes]: FR ? 'زبون بالفرنسية' : '',\n  };\n  const item = [product.name, size && L(`مقاس ${size}`, `taille ${size}`), color].filter(Boolean).join(' · ');\n  const addr = `${commune}${dt === 'home' ? '، ' + address : ''}`;\n  out.reply = FR\n    ? `📋 Votre commande :\\n${item}${qty > 1 ? ` × ${qty}` : ''}\\n${fmtDA(sub)} + ${fmtDA(dprice)} livraison (${DT(dt)}, ${w.wilaya}) = ${fmtDA(total)} DA\\n👤 ${name} · ${phone}\\n📍 ${addr}\\n💵 Paiement à la livraison\\nOn confirme la commande ?`\n    : `📋 طلبيتك:\\n${item}${qty > 1 ? ` × ${qty}` : ''}\\n${fmtDA(sub)} + ${fmtDA(dprice)} توصيل (${DT(dt)}، ${w.wilaya}) = ${fmtDA(total)} دج\\n👤 ${name} · ${phone}\\n📍 ${addr}\\n💵 ${ctx.store.payment || 'الدفع عند الاستلام'}\\nنأكدو الطلبية؟`;\n  return [{ json: out }];\n}\n\nif (action === 'confirm_order') {\n  const p = ctx.pending;\n  if (!p) {\n    const done = [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);\n    if (done) return ask(L(`طلبيتك ${done.id} راهي مؤكدة ✅ توصلك في ${DTIME} إن شاء الله. حاجة أخرى نقدر نعاونك فيها؟`, `Votre commande ${done.id} est déjà confirmée ✅ Livraison sous ${DTIME}. Autre chose ?`));\n    return ask(L('ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟', 'Vous n\\'avez pas de commande en attente. Que souhaitez-vous commander ?'));\n  }\n  out.action = 'confirm_order';\n  out.write = 'order';\n  out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };\n  out.reply = L(`✅ تم تأكيد الطلبية رقم ${p.id}\\nتوصلك في ${DTIME}. يعطيك الصحة 🙏`, `✅ Commande ${p.id} confirmée\\nLivraison sous ${DTIME}. Merci 🙏`);\n  const item = [p.product, p.size && `مقاس ${p.size}`, p.color].filter(Boolean).join(' · ');\n  out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\\n💰 ${p.total} دج\\n👤 ${p.name} · ${p.phone}\\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})${FR ? '\\n🇫🇷 الزبون يهدر بالفرنسية' : ''}`;\n  return [{ json: out }];\n}\n\nif (action === 'cancel_order') {\n  const p = ctx.pending || [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);\n  if (!p) return ask(L('ما لقيتش طلبية باش نلغيها.', 'Je ne trouve aucune commande à annuler.'));\n  out.action = 'cancel_order';\n  out.write = 'order';\n  out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };\n  if (p.status === ST.confirmed) out.notify = `❌ الزبون ألغى الطلبية المؤكدة ${p.id} (${p.product}، ${p.name} · ${p.phone})`;\n  out.reply = L(`تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`, `Commande ${p.id} annulée. Je reste à votre disposition 🙏`);\n  return [{ json: out }];\n}\n\nif (action === 'handoff') {\n  out.write = 'handoff';\n  out.row = {\n    'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid, 'الاسم': known.name || '', 'الهاتف': known.phone || '',\n    'السبب': str(ai.reason).slice(0, 200) || 'طلب التواصل', 'رسالة_الزبون': ctx.user_text.slice(0, 500), 'الحالة': 'جديد',\n  };\n  if (!out.reply) out.reply = L('وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏', 'J\\'ai transmis votre demande au responsable, il vous contactera rapidement 🙏');\n  out.notify = `🙋 زبون يحب يهدر معاك\\nالسبب: ${out.row['السبب']}\\nرسالتو: ${ctx.user_text.slice(0, 300)}${known.phone ? `\\n📞 ${known.name || ''} ${known.phone}` : ''}`;\n  return [{ json: out }];\n}\n\nif (!out.reply) out.reply = BUSY;\nreturn [{ json: out }];\n"
       },
-      "id": "f9472c9d-9e6a-4023-b693-b7be8694f8c8",
+      "id": "b50d5c22-83ac-495d-b833-5cbf646498e8",
       "name": "7. التحقق من الرد",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -834,7 +831,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "f8a12a48-ccdc-4fcb-b092-f9bdd87930d8",
+                    "id": "99574383-8d36-4cef-ae58-3b0c1f5e4e98",
                     "leftValue": "={{ $json.write }}",
                     "rightValue": "order",
                     "operator": {
@@ -858,7 +855,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "d1bebfa4-1be8-4c3b-aaba-4e1fffdd9b54",
+                    "id": "a2b5969d-ddf5-4dd3-aa63-cf5587cb0f96",
                     "leftValue": "={{ $json.write }}",
                     "rightValue": "handoff",
                     "operator": {
@@ -879,7 +876,7 @@
           "renameFallbackOutput": "بلا كتابة"
         }
       },
-      "id": "64de016a-26ac-434b-b4d0-7a02ef3b8852",
+      "id": "7b5a05ff-f820-42d8-a7e4-31648800f07c",
       "name": "8. نوع الكتابة",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -892,7 +889,7 @@
       "parameters": {
         "jsCode": "return [{ json: $input.first().json.row }];"
       },
-      "id": "d1b008bb-dc3e-4330-b0fc-70f88db03f28",
+      "id": "34e4f6fd-20fe-411b-a71c-d4ae36154d72",
       "name": "سطر الطلبية",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -928,7 +925,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "0e9b0de3-83c9-4f10-981b-65f4df0c583e",
+      "id": "9a8dea80-a9a5-4e69-a4cb-f7ee07a8fa9a",
       "name": "8أ. حفظ الطلبية",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -942,16 +939,13 @@
           "name": "Google Sheets account"
         }
       },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 2000,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "jsCode": "return [{ json: $input.first().json.row }];"
       },
-      "id": "581c2c19-dfba-4bbf-b008-1034e9d0beda",
+      "id": "87646cac-f125-45dc-866d-504bdd53ddf2",
       "name": "سطر التحويل",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -986,7 +980,7 @@
           "handlingExtraData": "ignoreIt"
         }
       },
-      "id": "b78bc053-2504-4164-8468-73129e721e76",
+      "id": "2d635ac6-e99a-4f9b-9231-34714c821576",
       "name": "8ب. تسجيل طلب التواصل",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
@@ -1004,9 +998,159 @@
     },
     {
       "parameters": {
+        "jsCode": "const errs = $input.all().map((i) => String((i.json && i.json.error && (i.json.error.message || i.json.error)) || '')).filter(Boolean);\nreturn [{ json: { retry: errs.some((e) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(e)), error: errs[0] || '' } }];"
+      },
+      "id": "b14ce0cc-f2c2-4314-b18d-61c31259f7ab",
+      "name": "⏳ طلبية: خطأ حدّ؟",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3980,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ed4ddd16-cfbc-458d-8375-ac5ef24070d2",
+              "leftValue": "={{ $json.retry && $runIndex < 3 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9c779db6-b9e6-4e3b-b186-6d1743a0c28c",
+      "name": "⏳ طلبية: نعاود؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4160,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "id": "b86d7a28-35b7-4e61-ad6e-119a67efb8a5",
+      "name": "⏳ طلبية: نستناو 20 ثانية",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4340,
+        740
+      ],
+      "webhookId": "e783b8f6-14f5-4ef9-bb35-233ce029a48f"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('7. التحقق من الرد').first().json.row }];"
+      },
+      "id": "c11fb63c-afa6-4959-892b-a2cc92c6a0ba",
+      "name": "⏳ طلبية: نفس البيانات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4520,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const errs = $input.all().map((i) => String((i.json && i.json.error && (i.json.error.message || i.json.error)) || '')).filter(Boolean);\nreturn [{ json: { retry: errs.some((e) => /too many requests|quota|rate.?limit|\\b429\\b/i.test(e)), error: errs[0] || '' } }];"
+      },
+      "id": "4e3af2a4-a2e1-4db1-9882-207b96bcde40",
+      "name": "⏳ تواصل: خطأ حدّ؟",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3980,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e20e51da-e692-44e6-82ce-98bad8e3d40c",
+              "leftValue": "={{ $json.retry && $runIndex < 3 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "90371249-3077-493f-a510-55c097d97a47",
+      "name": "⏳ تواصل: نعاود؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4160,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "id": "1d8e478d-6378-4a8d-ac2e-740f92006875",
+      "name": "⏳ تواصل: نستناو 20 ثانية",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        4340,
+        1100
+      ],
+      "webhookId": "d47c9f45-639d-4cc9-9854-27104fc43a23"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('7. التحقق من الرد').first().json.row }];"
+      },
+      "id": "b893cd26-5e6b-48d5-8320-b98f08f8f5b0",
+      "name": "⏳ تواصل: نفس البيانات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4520,
+        1100
+      ]
+    },
+    {
+      "parameters": {
         "jsCode": "// 9. تجهيز الإرسال: إذا الكتابة في الجدول فشلت ما نكذبوش على الزبون\nconst v = $('7. التحقق من الرد').first().json;\nconst inp = $input.first().json;\nlet text = v.reply;\nif (v.write !== 'none' && inp && inp.error) {\n  text = v.action === 'confirm_order' || v.action === 'draft_order'\n    ? 'سمحلي 🙏 صرا مشكل تقني وما قدرتش نسجّل الطلبية. المسؤول يتواصل معاك باش يكملها.'\n    : 'سمحلي 🙏 صرا مشكل تقني. المسؤول يتواصل معاك في أقرب وقت.';\n}\nconst cfg = $('⚙️ الإعدادات').first().json;\nconst store = $('5. تجهيز السياق').first().json.store || {};\nconst chatId = String(store.telegram_chat_id || cfg.telegram_chat_id || '').trim();\nconst failed = text !== v.reply;\nreturn [{ json: {\n  psid: v.psid, final_text: text,\n  image_url: failed ? '' : (v.image_url || ''),\n  notify_text: !failed && v.notify && chatId ? `${store.store_name ? '🏪 ' + store.store_name + '\\n' : ''}${v.notify}` : '',\n  chat_id: chatId,\n} }];\n"
       },
-      "id": "d392b87b-af00-4923-9a88-5870ca6a8e90",
+      "id": "d9f88d2d-401a-4fb0-a7ef-cb368b9a353b",
       "name": "9. تجهيز الإرسال",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1026,7 +1170,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }) }}"
         }
       },
-      "id": "f43a694a-59cb-4c97-8871-8f2dfbc10baf",
+      "id": "be60ca4c-61a9-40f0-9236-39b5d6b2b61f",
       "name": "10. إرسال الرد",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -1050,7 +1194,7 @@
           },
           "conditions": [
             {
-              "id": "df0453ae-8158-4ed9-a48f-0334e6f0647f",
+              "id": "ffbe6b63-94ee-4a0d-b731-de94d5f206d9",
               "leftValue": "={{ $('9. تجهيز الإرسال').first().json.image_url }}",
               "rightValue": "",
               "operator": {
@@ -1064,7 +1208,7 @@
         },
         "options": {}
       },
-      "id": "fa9f2a4c-69f2-4b71-a7b5-d436f41c83ab",
+      "id": "21b2717c-fc10-4e6f-a0a0-17f12d72a8fd",
       "name": "صورة المنتج؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1084,7 +1228,7 @@
           "queryParametersJson": "={{ JSON.stringify({ recipient: JSON.stringify({ id: $('9. تجهيز الإرسال').first().json.psid }), messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('9. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }) }}"
         }
       },
-      "id": "824fe35e-56c9-4fd7-95ea-67e9101f3e50",
+      "id": "8e0b826e-ca6d-475e-837f-58c13c38d650",
       "name": "11. إرسال صورة المنتج",
       "type": "n8n-nodes-base.facebookGraphApi",
       "typeVersion": 1,
@@ -1105,7 +1249,7 @@
           },
           "conditions": [
             {
-              "id": "9a38f38c-7867-44fc-9dc0-c79485976ef8",
+              "id": "6791af6d-f12c-4d62-8b96-f470ab8d0e3c",
               "leftValue": "={{ $json.notify_text }}",
               "rightValue": "",
               "operator": {
@@ -1119,7 +1263,7 @@
         },
         "options": {}
       },
-      "id": "114a1b13-fdb7-4ee1-97bd-c09494a97f5a",
+      "id": "9e653f0c-ee79-45b2-bb4c-b7b432e35a7a",
       "name": "إشعار التاجر؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -1138,7 +1282,7 @@
           "appendAttribution": false
         }
       },
-      "id": "70d19193-ce02-4076-b4b9-621edf338dea",
+      "id": "b2e2b8c1-9833-4e2e-9575-baa729d93738",
       "name": "🔔 إشعار التاجر (تيليغرام)",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
@@ -1570,33 +1714,11 @@
         ]
       ]
     },
-    "8أ. حفظ الطلبية": {
-      "main": [
-        [
-          {
-            "node": "9. تجهيز الإرسال",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "سطر التحويل": {
       "main": [
         [
           {
             "node": "8ب. تسجيل طلب التواصل",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "8ب. تسجيل طلب التواصل": {
-      "main": [
-        [
-          {
-            "node": "9. تجهيز الإرسال",
             "type": "main",
             "index": 0
           }
@@ -1646,6 +1768,130 @@
         [
           {
             "node": "🔔 إشعار التاجر (تيليغرام)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8أ. حفظ الطلبية": {
+      "main": [
+        [
+          {
+            "node": "⏳ طلبية: خطأ حدّ؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ طلبية: خطأ حدّ؟": {
+      "main": [
+        [
+          {
+            "node": "⏳ طلبية: نعاود؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ طلبية: نعاود؟": {
+      "main": [
+        [
+          {
+            "node": "⏳ طلبية: نستناو 20 ثانية",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "9. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ طلبية: نستناو 20 ثانية": {
+      "main": [
+        [
+          {
+            "node": "⏳ طلبية: نفس البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ طلبية: نفس البيانات": {
+      "main": [
+        [
+          {
+            "node": "8أ. حفظ الطلبية",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8ب. تسجيل طلب التواصل": {
+      "main": [
+        [
+          {
+            "node": "⏳ تواصل: خطأ حدّ؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ تواصل: خطأ حدّ؟": {
+      "main": [
+        [
+          {
+            "node": "⏳ تواصل: نعاود؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ تواصل: نعاود؟": {
+      "main": [
+        [
+          {
+            "node": "⏳ تواصل: نستناو 20 ثانية",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "9. تجهيز الإرسال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ تواصل: نستناو 20 ثانية": {
+      "main": [
+        [
+          {
+            "node": "⏳ تواصل: نفس البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "⏳ تواصل: نفس البيانات": {
+      "main": [
+        [
+          {
+            "node": "8ب. تسجيل طلب التواصل",
             "type": "main",
             "index": 0
           }

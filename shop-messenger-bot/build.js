@@ -122,7 +122,8 @@ add('🖼️ قراءة الصورة', 'n8n-nodes-base.set', 3.4, [1540, 960], g
 add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: src('msg_text.js') });
 const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة المنتجات', 'Products'], ['قراءة أسعار التوصيل', 'Delivery'], ['قراءة الطلبيات', 'Orders']];
 reads.forEach(([n, t], i) => add(n, 'n8n-nodes-base.googleSheets', 4.5, [1980 + i * 220, 620], sheetsRead(t),
-  { credentials: GS_CRED, ...RETRY, executeOnce: true, alwaysOutputData: true, onError: 'continueErrorOutput' }));
+  // alwaysOutputData غير للطلبيات (جدول ممكن يكون فارغ). مع الخطأ يخرج الفرعين → السياق يوقف (انظر context.js)
+  { credentials: GS_CRED, ...RETRY, executeOnce: true, ...(t === 'Orders' ? { alwaysOutputData: true } : {}), onError: 'continueErrorOutput' }));
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 560],
   graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد شوية.' }) }`),
   fb({ executeOnce: true, onError: 'continueRegularOutput' }));
@@ -150,13 +151,33 @@ add('8أ. حفظ الطلبية', 'n8n-nodes-base.googleSheets', 4.5, [2660, 160
   resource: 'sheet', operation: 'appendOrUpdate', documentId: doc, sheetName: tab('Orders'),
   columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: ['رقم_الطلبية'], schema: [] },
   options: { cellFormat: 'RAW', handlingExtraData: 'ignoreIt' },
-}, { credentials: GS_CRED, retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: 'continueRegularOutput' });
+}, { credentials: GS_CRED, onError: 'continueRegularOutput' });
 add('سطر التحويل', 'n8n-nodes-base.code', 2, [2440, 320], { jsCode: 'return [{ json: $input.first().json.row }];' });
 add('8ب. تسجيل طلب التواصل', 'n8n-nodes-base.googleSheets', 4.5, [2660, 320], {
   resource: 'sheet', operation: 'append', documentId: doc, sheetName: tab('Handoffs'),
   columns: { mappingMode: 'autoMapInputData', value: {}, matchingColumns: [], schema: [] },
   options: { cellFormat: 'RAW', useAppend: true, handlingExtraData: 'ignoreIt' },
 }, { credentials: GS_CRED, onError: 'continueRegularOutput' });
+// حدّ Google Sheets (429/quota): نستناو 20 ثانية ونعاودو حتى 3 مرات، باش الطلبية ما تضيعش
+// (retryOnFail ما يخدمش مع onError=continue لأن الخطأ يتبلع)
+const QUOTA_RE = '/too many requests|quota|rate.?limit|\\b429\\b/i';
+const retryLoops = {};
+function quotaRetry(writeNode, label, refeedCode, [x, y]) {
+  const chk = `⏳ ${label}: خطأ حدّ؟`, iff = `⏳ ${label}: نعاود؟`, wait = `⏳ ${label}: نستناو 20 ثانية`, refeed = `⏳ ${label}: نفس البيانات`;
+  add(chk, 'n8n-nodes-base.code', 2, [x, y + 140], {
+    jsCode: `const errs = $input.all().map((i) => String((i.json && i.json.error && (i.json.error.message || i.json.error)) || '')).filter(Boolean);\nreturn [{ json: { retry: errs.some((e) => ${QUOTA_RE}.test(e)), error: errs[0] || '' } }];`,
+  });
+  add(iff, 'n8n-nodes-base.if', 2.2, [x + 180, y + 140], {
+    conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+      conditions: [{ id: id(), leftValue: '={{ $json.retry && $runIndex < 3 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+      combinator: 'and' }, options: {},
+  });
+  add(wait, 'n8n-nodes-base.wait', 1.1, [x + 360, y + 260], { amount: 20, unit: 'seconds' }, { webhookId: id() });
+  add(refeed, 'n8n-nodes-base.code', 2, [x + 540, y + 260], { jsCode: refeedCode });
+  retryLoops[writeNode] = { [writeNode]: [chk], [chk]: [iff], [iff]: [wait, '9. تجهيز الإرسال'], [wait]: [refeed], [refeed]: [writeNode] };
+}
+quotaRetry('8أ. حفظ الطلبية', 'طلبية', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 160]);
+quotaRetry('8ب. تسجيل طلب التواصل', 'تواصل', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 520]);
 add('9. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [2880, 300], { jsCode: src('send_prep.js') });
 add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
@@ -213,17 +234,16 @@ const connections = {
   '7. التحقق من الرد': { main: m('8. نوع الكتابة') },
   '8. نوع الكتابة': { main: m('سطر الطلبية', 'سطر التحويل', '9. تجهيز الإرسال') },
   'سطر الطلبية': { main: m('8أ. حفظ الطلبية') },
-  '8أ. حفظ الطلبية': { main: m('9. تجهيز الإرسال') },
   'سطر التحويل': { main: m('8ب. تسجيل طلب التواصل') },
-  '8ب. تسجيل طلب التواصل': { main: m('9. تجهيز الإرسال') },
   '9. تجهيز الإرسال': { main: [[{ node: '10. إرسال الرد', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
   '10. إرسال الرد': { main: m('صورة المنتج؟') },
   'صورة المنتج؟': { main: m('11. إرسال صورة المنتج') },
   'إشعار التاجر؟': { main: m('🔔 إشعار التاجر (تيليغرام)') },
 };
+for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entries(loop)) connections[k] = { main: m(...v) };
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'ذاكرة المحادثة',
-  '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', '10. إرسال الرد',
+  '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
   'صورة المنتج؟', '11. إرسال صورة المنتج', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];

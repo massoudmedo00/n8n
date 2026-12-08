@@ -1,4 +1,9 @@
 // 5. تجهيز السياق: نجمع المتجر + المنتجات + التوصيل + طلبيات هذا الزبون، ونكتبها للمساعد
+// إذا وحدة من القراءات فشلت (503/حدّ Google) فرع الخطأ يرد على الزبون → نوقفو هنا باش ما يتبعثش ردّين
+const readFailed = ['قراءة إعدادات المتجر', 'قراءة المنتجات', 'قراءة أسعار التوصيل', 'قراءة الطلبيات'].some((n) => {
+  try { return $(n).all(1).length > 0; } catch (e) { return false; }
+});
+if (readFailed) return [];
 const cfg = $('⚙️ الإعدادات').first().json;
 const now = nowParts(cfg.timezone || 'Africa/Algiers');
 const store = {};
@@ -18,10 +23,13 @@ const pending = [...myOrders].reverse().find((o) => o.status === ST.pending) || 
 const last = myOrders[myOrders.length - 1] || null;
 
 // نص الرسالة بعد تفريغ الصوت أو وصف الصورة
-const userText = str($('4. نص الرسالة').first().json.user_text) || '[رسالة بدون نص]';
+const msg = $('4. نص الرسالة').first().json;
+const userText = str(msg.user_text) || '[رسالة بدون نص]';
+const lang = msg.lang === 'fr' ? 'fr' : 'ar';
 
 const lines = [];
-lines.push(`## معلومات المتجر`);
+lines.push(lang === 'fr' ? '## لغة الرد: الزبون كتب بالفرنسية → جاوبو بالفرنسية البسيطة (حتى الأسئلة).' : '## لغة الرد: دارجة جزائرية بالحروف العربية (إلا إذا الزبون كان يهدر بالفرنسية في هذه المحادثة).');
+lines.push(`\n## معلومات المتجر`);
 lines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);
 for (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);
 lines.push(`\n## المنتجات (لا تذكر أي منتج أو سعر خارج هذه القائمة)`);
@@ -36,6 +44,6 @@ for (const o of recent) lines.push(`- طلبية سابقة ${o.id} (${o.status}
 if (!myOrders.length) lines.push('- زبون جديد، ما عندو حتى طلبية.');
 
 return [{ json: {
-  psid: cfg.psid, user_text: userText, context: lines.join('\n'), now, store, products, delivery,
+  psid: cfg.psid, user_text: userText, lang, context: lines.join('\n'), now, store, products, delivery,
   pending, last, my_orders: myOrders,
 } }];

@@ -1,24 +1,70 @@
 // 7. التحقق من رد المساعد: الأسعار والمجموع يحسبهم الكود، ماشي الذكاء الاصطناعي
 const ctx = $('5. تجهيز السياق').first().json;
 const inp = $input.first().json;
-const BUSY = 'سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.';
+const FR = ctx.lang === 'fr';
+const L = (ar, fr) => (FR ? fr : ar);
+const BUSY = L('سمحلي 🙏 عندي ضغط صغير دُرك. عاود ابعثلي رسالتك بعد دقيقة وراني معاك.',
+  'Désolé 🙏 petit souci de notre côté. Renvoyez votre message dans une minute svp.');
 
 let ai = null; let raw = '';
 if (!inp.error) {
   raw = typeof inp.output === 'string' ? inp.output : JSON.stringify(inp.output ?? inp.text ?? '');
   const cleaned = raw.replace(/```(?:json)?/gi, '').trim();
-  try { const m = cleaned.match(/\{[\s\S]*\}/); ai = JSON.parse(m ? m[0] : cleaned); } catch (e) {
-    const r = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(cleaned);
-    if (r) { try { ai = { reply: JSON.parse('"' + r[1] + '"'), action: 'none' }; } catch (e2) { ai = { reply: r[1], action: 'none' }; } }
+  const mm = cleaned.match(/\{[\s\S]*\}/);
+  const body = mm ? mm[0] : cleaned;
+  // Gemini ساعات يحط سطر جديد خام وسط النص ولا وسط اسم المفتاح → نصلّحو قبل القراءة
+  let fixed = ''; let inStr = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inStr && ch === '\\') { fixed += ch + (body[i + 1] || ''); i++; continue; }
+    if (ch === '"') inStr = !inStr;
+    if (inStr && (ch === '\n' || ch === '\r' || ch === '\t')) { fixed += ch === '\t' ? ' ' : '\\n'; continue; }
+    fixed += ch;
+  }
+  const clean = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/\s|\\n/g, ''), clean(v)])) : o);
+  try { ai = clean(JSON.parse(fixed)); } catch (e) {
+    // JSON مكسور: نستخرجو كل حقل وحدو
+    const get = (k) => {
+      const r = new RegExp('"(?:\\s|\\\\n)*' + k + '(?:\\s|\\\\n)*"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(fixed);
+      if (!r) return '';
+      try { return JSON.parse('"' + r[1] + '"'); } catch (e2) { return r[1]; }
+    };
+    const reply = get('reply'); const act = get('action');
+    if (reply || act) {
+      ai = { reply, action: act || 'none', reason: get('reason'), show_product: get('show_product'), order: {} };
+      ['product', 'size', 'color', 'qty', 'wilaya', 'delivery_type', 'name', 'phone', 'commune', 'address'].forEach((k) => { const v = get(k); if (v) ai.order[k] = v; });
+    }
   }
 }
 if (!ai && !inp.error && raw.trim() && !/^\s*[{[]/.test(raw)) ai = { reply: raw.trim(), action: 'none' };
 if (!ai || typeof ai !== 'object') return [{ json: { psid: ctx.psid, action: 'none', write: 'none', reply: BUSY } }];
 
+// Gemini يدخّل أحياناً سطر جديد وسط الجملة ("ماشي\n متوفرة") → نصلّحو
+function fixNL(t) {
+  return String(t || '')
+    .replace(/(\d)\s*\n\s*:(\d)/g, '$1:$2')
+    .replace(/(^|\s)([\u0600-\u06FF])\n(?=[\u0600-\u06FF])/g, '$1$2')
+    .replace(/([^\n.!?؟:،,\u2600-\u27BF\uD83C-\uDBFF\uDC00-\uDFFF])[ \t]*\n[ \t]*(?=\S)/g, '$1 ');
+}
+
 const ACTIONS = ['none', 'draft_order', 'confirm_order', 'cancel_order', 'handoff'];
 let action = ACTIONS.includes(ai.action) ? ai.action : 'none';
-let reply = str(ai.reply).slice(0, 1900);
+let reply = fixNL(str(ai.reply)).replace(/\*\*/g, '').slice(0, 1900);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
+const userT = str(ctx.user_text).toLowerCase();
+
+// المساعد يقول "تم التأكيد/الإلغاء" بلا ما يدير الإجراء → نصلّحو حسب حالة الطلبية الحقيقية
+const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|واه|أكد|اكد|أكّد|نأكد|صحيت|صح|أكيد|اكيد|مريقل|oui|ouais|wah|wih|ih|iyeh|ok|okay|d'accord|yes|confirme[rz]?|valide[rz]?)(?![\p{L}])/u;
+const CANCEL_WORD = /ألغي|الغي|لغي|نلغي|بطّل|بطل|annul/u;
+const CONFIRM_CLAIM = /تم\s*(تأكيد|تاكيد)|تأكدت|راهي\s*مؤكدة|confirmée|est confirmé/i;
+const CANCEL_CLAIM = /تم\s*(إلغاء|الغاء)|تلغات|ألغيت|annulée|est annulé/i;
+if (action === 'none' && ctx.pending) {
+  if (CONFIRM_CLAIM.test(reply) && YES.test(userT) && !CANCEL_WORD.test(userT)) action = 'confirm_order';
+  else if (CANCEL_CLAIM.test(reply) && CANCEL_WORD.test(userT)) action = 'cancel_order';
+}
+if (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_orders.some((x) => x.status === ST.confirmed)) {
+  reply = L('باش نسجّل الطلبية لازم نكملو المعلومات: واش من منتج تحب؟', 'Pour enregistrer la commande il me manque des infos : quel produit voulez-vous ?');
+}
 const out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };
 
 // صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول
@@ -32,41 +78,45 @@ const known = ctx.last || {};
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
 function ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
+const DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للدار', 'à domicile'));
+const DTIME = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
 
 if (action === 'draft_order') {
+  const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');
   const product = findByName(ctx.products, 'name', pick('product'));
-  if (!product) return ask(`واش من منتج تحب؟ عندنا: ${ctx.products.filter((p) => p.available).map((p) => p.name).join('، ')}`);
-  if (!product.available) return ask(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`);
+  if (!product) return ask(L(`واش من منتج تحب؟ عندنا: ${avail}`, `Quel produit voulez-vous ? Nous avons : ${avail}`));
+  if (!product.available) return ask(L(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`, `Désolé, ${product.name} n'est pas disponible actuellement 🙏 Un autre produit vous intéresse ?`));
   let size = pick('size');
   if (product.sizes.length) {
     const s = product.sizes.find((x) => normAr(x) === normAr(size));
-    if (!s) return ask(`واش من مقاس تحب في ${product.name}؟ المتوفر: ${product.sizes.join('، ')}`);
+    if (!s) return ask(L(`واش من مقاس تحب في ${product.name}؟ المتوفر: ${product.sizes.join('، ')}`, `Quelle taille pour ${product.name} ? Disponible : ${product.sizes.join(', ')}`));
     size = s;
   } else size = '';
   let color = pick('color');
   if (product.colors.length) {
     const c = product.colors.find((x) => normAr(x) === normAr(color));
-    if (!c) return ask(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`);
+    if (!c) return ask(L(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));
     color = c;
   } else color = '';
   let qty = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\D/g, ''), 10) || 1;
-  if (qty < 1 || qty > 20) return ask('شحال من حبة تحب؟');
+  if (qty < 1 || qty > 20) return ask(L('شحال من حبة تحب؟', 'Combien de pièces voulez-vous ?'));
   const wq = pick('wilaya') || known.wilaya || '';
-  const wNum = /^\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : 0;
+  const wNum = /^\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : wilayaCode(wq);
   const w = wNum ? ctx.delivery.find((d) => Number(d.code) === wNum) : findByName(ctx.delivery, 'wilaya', wq);
-  if (!w) return ask('لأي ولاية نبعثولك الطلبية؟');
-  const dt = /office|مكتب|bureau|stop/i.test(pick('delivery_type', 'dtype')) ? 'office' : /home|دار|domicile|منزل|بيت/i.test(pick('delivery_type', 'dtype')) ? 'home' : '';
-  if (!dt) return ask(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`);
+  if (!w) return ask(L('لأي ولاية نبعثولك الطلبية؟', 'Dans quelle wilaya doit-on livrer ?'));
+  const dts = pick('delivery_type', 'dtype');
+  const dt = /office|مكتب|bureau|stop/i.test(dts) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(dts) ? 'home' : '';
+  if (!dt) return ask(L(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`, `Livraison ${w.wilaya} : au bureau ${fmtDA(w.office)} DA, à domicile ${fmtDA(w.home)} DA. Vous préférez ?`));
   const dprice = dt === 'office' ? w.office : w.home;
-  if (!dprice) return ask(`سمحلي، التوصيل ${dt === 'office' ? 'للمكتب' : 'للدار'} ما كانش لـ${w.wilaya}. نبعثوهالك ${dt === 'office' ? 'للدار' : 'للمكتب'}؟`);
+  if (!dprice) return ask(L(`سمحلي، التوصيل ${DT(dt)} ما كانش لـ${w.wilaya}. نبعثوهالك ${DT(dt === 'office' ? 'home' : 'office')}؟`, `Désolé, pas de livraison ${DT(dt)} pour ${w.wilaya}. On livre ${DT(dt === 'office' ? 'home' : 'office')} ?`));
   const name = str(o.name) || prev.name || known.name || '';
-  if (name.length < 3) return ask('عطيني الاسم واللقب من فضلك 🙏');
+  if (name.length < 3) return ask(L('عطيني الاسم واللقب من فضلك 🙏', 'Votre nom et prénom svp 🙏'));
   const phone = normPhone(str(o.phone) || prev.phone || known.phone || '');
-  if (!validPhone(phone)) return ask('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.');
+  if (!validPhone(phone)) return ask(L('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.', 'Votre numéro de téléphone svp (ex. 0555123456) pour que le livreur vous appelle.'));
   const commune = str(o.commune) || prev.commune || known.commune || '';
-  if (!commune) return ask('في أي بلدية؟');
+  if (!commune) return ask(L('في أي بلدية؟', 'Dans quelle commune ?'));
   const address = str(o.address) || prev.address || '';
-  if (dt === 'home' && address.length < 4) return ask('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)');
+  if (dt === 'home' && address.length < 4) return ask(L('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)', 'Votre adresse pour la livraison à domicile (quartier, rue…) svp'));
 
   const sub = product.price * qty; const total = sub + dprice;
   const id = prev.id || ('D' + Date.now().toString(36).toUpperCase().slice(-6));
@@ -75,10 +125,13 @@ if (action === 'draft_order') {
     [COL.id]: id, [COL.created]: stamp, [COL.name]: name, [COL.phone]: phone, [COL.wilaya]: w.wilaya, [COL.commune]: commune,
     [COL.address]: dt === 'home' ? address : '', [COL.dtype]: dt === 'office' ? 'مكتب' : 'دار', [COL.product]: product.name,
     [COL.size]: size, [COL.color]: color, [COL.qty]: qty, [COL.price]: product.price, [COL.delivery]: dprice, [COL.total]: total,
-    [COL.status]: ST.pending, [COL.channel]: CHANNEL, [COL.chat]: ctx.psid, [COL.notes]: '',
+    [COL.status]: ST.pending, [COL.channel]: CHANNEL, [COL.chat]: ctx.psid, [COL.notes]: FR ? 'زبون بالفرنسية' : '',
   };
-  const item = [product.name, size && `مقاس ${size}`, color].filter(Boolean).join(' · ');
-  out.reply = `📋 طلبيتك:\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} توصيل (${dt === 'office' ? 'للمكتب' : 'للدار'}، ${w.wilaya}) = ${fmtDA(total)} دج\n👤 ${name} · ${phone}\n📍 ${commune}${dt === 'home' ? '، ' + address : ''}\n💵 ${ctx.store.payment || 'الدفع عند الاستلام'}\nنأكدو الطلبية؟`;
+  const item = [product.name, size && L(`مقاس ${size}`, `taille ${size}`), color].filter(Boolean).join(' · ');
+  const addr = `${commune}${dt === 'home' ? '، ' + address : ''}`;
+  out.reply = FR
+    ? `📋 Votre commande :\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} livraison (${DT(dt)}, ${w.wilaya}) = ${fmtDA(total)} DA\n👤 ${name} · ${phone}\n📍 ${addr}\n💵 Paiement à la livraison\nOn confirme la commande ?`
+    : `📋 طلبيتك:\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} توصيل (${DT(dt)}، ${w.wilaya}) = ${fmtDA(total)} دج\n👤 ${name} · ${phone}\n📍 ${addr}\n💵 ${ctx.store.payment || 'الدفع عند الاستلام'}\nنأكدو الطلبية؟`;
   return [{ json: out }];
 }
 
@@ -86,24 +139,26 @@ if (action === 'confirm_order') {
   const p = ctx.pending;
   if (!p) {
     const done = [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);
-    if (done) return ask(`طلبيتك ${done.id} راهي مؤكدة ✅ توصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'} إن شاء الله. حاجة أخرى نقدر نعاونك فيها؟`);
-    return ask(reply || 'ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟');
+    if (done) return ask(L(`طلبيتك ${done.id} راهي مؤكدة ✅ توصلك في ${DTIME} إن شاء الله. حاجة أخرى نقدر نعاونك فيها؟`, `Votre commande ${done.id} est déjà confirmée ✅ Livraison sous ${DTIME}. Autre chose ?`));
+    return ask(L('ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟', 'Vous n\'avez pas de commande en attente. Que souhaitez-vous commander ?'));
   }
+  out.action = 'confirm_order';
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };
-  out.reply = `✅ تم تأكيد الطلبية رقم ${p.id}\nتوصلك في ${ctx.store.delivery_time || '24 حتى 72 ساعة'}. يعطيك الصحة 🙏`;
+  out.reply = L(`✅ تم تأكيد الطلبية رقم ${p.id}\nتوصلك في ${DTIME}. يعطيك الصحة 🙏`, `✅ Commande ${p.id} confirmée\nLivraison sous ${DTIME}. Merci 🙏`);
   const item = [p.product, p.size && `مقاس ${p.size}`, p.color].filter(Boolean).join(' · ');
-  out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\n💰 ${p.total} دج\n👤 ${p.name} · ${p.phone}\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})`;
+  out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\n💰 ${p.total} دج\n👤 ${p.name} · ${p.phone}\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})${FR ? '\n🇫🇷 الزبون يهدر بالفرنسية' : ''}`;
   return [{ json: out }];
 }
 
 if (action === 'cancel_order') {
   const p = ctx.pending || [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);
-  if (!p) return ask(reply || 'ما لقيتش طلبية باش نلغيها.');
+  if (!p) return ask(L('ما لقيتش طلبية باش نلغيها.', 'Je ne trouve aucune commande à annuler.'));
+  out.action = 'cancel_order';
   out.write = 'order';
   out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };
   if (p.status === ST.confirmed) out.notify = `❌ الزبون ألغى الطلبية المؤكدة ${p.id} (${p.product}، ${p.name} · ${p.phone})`;
-  out.reply = `تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`;
+  out.reply = L(`تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`, `Commande ${p.id} annulée. Je reste à votre disposition 🙏`);
   return [{ json: out }];
 }
 
@@ -113,7 +168,7 @@ if (action === 'handoff') {
     'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid, 'الاسم': known.name || '', 'الهاتف': known.phone || '',
     'السبب': str(ai.reason).slice(0, 200) || 'طلب التواصل', 'رسالة_الزبون': ctx.user_text.slice(0, 500), 'الحالة': 'جديد',
   };
-  if (!out.reply) out.reply = 'وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏';
+  if (!out.reply) out.reply = L('وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏', 'J\'ai transmis votre demande au responsable, il vous contactera rapidement 🙏');
   out.notify = `🙋 زبون يحب يهدر معاك\nالسبب: ${out.row['السبب']}\nرسالتو: ${ctx.user_text.slice(0, 300)}${known.phone ? `\n📞 ${known.name || ''} ${known.phone}` : ''}`;
   return [{ json: out }];
 }
