@@ -56,9 +56,12 @@ const DIALECT = [
   [new RegExp(`(^|[^${AR}])(تبغى|تبغي|تبي)(?![${AR}])`, 'g'), '$1تحب'], [new RegExp(`(^|[^${AR}])(نبغى|نبغي|نبي)(?![${AR}])`, 'g'), '$1نحب'],
   [/برشا|هلبة/g, 'بزاف'], [new RegExp(`(^|[^${AR}])ياسر(?![${AR}])`, 'g'), '$1بزاف'], [/باهي/g, 'مليح'],
   [new RegExp(`(^|[^${AR}])(توا|دابا)(?![${AR}])`, 'g'), '$1درك'], [/عايز/g, 'حاب'], [/ديالك/g, 'تاعك'],
+  // صياغة ثقيلة ولا غالطة → دارجة طبيعية
+  [/شاب(ة)? بزاف/g, 'شباب بزاف'], [/نبعثولها لك|نبعثهالك لك/g, 'نبعثوهالك'], [/راك مهتم بيها|راك مهتم بيه|مهتم بيها|مهتم بيه/g, 'عجبك'],
+  [/\s*بنجاح/g, ''], [/عزيزي العميل|عزيزتي|حضرتك/g, 'خويا'], [/يرجى|الرجاء/g, 'من فضلك'], [/حنا متجرنا/g, 'متجرنا'], [/خويا العزيز|يا العزيز/g, 'خويا'],
 ];
 const dz = (t) => DIALECT.reduce((acc, [re, to]) => acc.replace(re, to), t);
-let reply = dz(fixNL(str(ai.reply)).replace(/\*\*/g, '')).slice(0, 1900);
+let reply = dz(fixNL(str(ai.reply)).replace(/\*\*/g, '')).replace(/[ \t]+([،,.!؟?])/g, '$1').slice(0, 1900);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
 const userT = str(ctx.user_text).toLowerCase();
 
@@ -77,9 +80,53 @@ let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {};
 const drafts = SD.drafts || (SD.drafts = {});
 for (const k of Object.keys(drafts)) if (Date.now() - (drafts[k].t || 0) > 864e5) delete drafts[k];
 const saved = (drafts[ctx.psid] || {}).o || {};
+// واش قال الزبون بصح (آخر رسائلو): باش ما نقبلوش مقاس ولا لون اخترعو المساعد
+const HIST = SD.hist || (SD.hist = {});
+for (const k of Object.keys(HIST)) if (Date.now() - (HIST[k].t || 0) > 864e5) delete HIST[k];
+const H = HIST[ctx.psid] || (HIST[ctx.psid] = { t: 0, x: [] });
+if (str(ctx.user_text) && H.x[H.x.length - 1] !== str(ctx.user_text)) H.x.push(str(ctx.user_text).slice(0, 300));
+H.x = H.x.slice(-15); H.t = Date.now();
+const histT = ' ' + H.x.join(' \n ').toLowerCase() + ' ';
+// ما نعاودوش "مرحبا بيك" في كل رسالة: الترحيب مرة وحدة في أول المحادثة
+if (H.x.length > 1 && !/سلام|صباح|مساء|salut|bonjour|bonsoir|slm|salam/i.test(userT)) {
+  reply = reply.replace(/^\s*(يا\s*)?(مرحبا|أهلا|اهلا|أهلين)(\s*و\s*سهلا)?(\s*بيك)?(\s*(خويا|في متجرنا|عندنا))*\s*[،,.!]*\s*/u, '').replace(/^\s*Bienvenue[^,.!]*[,.!]\s*/i, '') || reply;
+}
+const SIZE_ALIAS = { S: 'سمول|سمال|small', M: 'ميديوم|ميديم|مديوم|medium', L: 'لارج|large', XL: 'اكس ?ال|إكس ?إل|اكسال|x ?l', XXL: '2 ?xl|xxl|اكس ?اكس ?ال|دوبل اكس' };
+function saidSize(sz, txt = histT) {
+  const s = str(sz).toUpperCase(); if (!s) return false;
+  if (/^\d+$/.test(s)) return new RegExp(`(^|\\D)${s}(\\D|$)`).test(txt);
+  const alt = SIZE_ALIAS[s] ? '|' + SIZE_ALIAS[s] : '';
+  return new RegExp(`(^|[^a-z\\u0600-\\u06FF])(${s.toLowerCase()}${alt})($|[^a-z\\u0600-\\u06FF])`, 'i').test(txt);
+}
+const COLOR_ALIAS = { 'أسود': 'كحل|كحلة|كحلا|k7el|k7al|noir|black', 'أبيض': 'بيض|بيضا|بيضاء|byed|byad|blanc|white', 'بني': 'قهوي|مارون|marron|brun|brown', 'أزرق': 'زرق|زرقا|bleu|blue', 'أزرق داكن': 'زرق غامق|بلو مارين|bleu fonc', 'أزرق فاتح': 'زرق فاتح|bleu clair', 'رمادي': 'gris|grey|gray|رمادية', 'أخضر': 'خضر|خضرا|vert|green', 'أحمر': 'حمر|حمرا|rouge|red', 'بيج': 'beige', 'كحلي': 'marine|navy|بلو مارين', 'زيتي': 'kaki|olive|كاكي', 'عنابي': 'bordeaux|بوردو' };
+function saidColor(c, txt = histT) {
+  const n = normAr(c); if (!n) return false;
+  if (normAr(txt).includes(n)) return true;
+  const k = Object.keys(COLOR_ALIAS).find((x) => normAr(x) === n);
+  return !!k && new RegExp(COLOR_ALIAS[k], 'i').test(txt);
+}
+const TOTALQ = /طوطال|توتال|المجموع|الكل|en tout|total/i;
+const PRICEQ = /شحال|قداه|قداش|سومة|combien|prix/i;
 const oo = ai.order && typeof ai.order === 'object' ? ai.order : {};
 const base = ctx.pending || saved;
 if (action === 'none' && (ctx.pending || saved.product) && ['name', 'phone', 'commune', 'address', 'wilaya', 'delivery_type', 'size', 'color'].some((k) => str(oo[k]) && str(oo[k]) !== str(base[k === 'delivery_type' ? 'dtype' : k]))) action = 'draft_order';
+// الزبون سقسى على المجموع وسط طلبية: الكود يحسبو (ماشي المساعد) ويكمل يسقسي واش ناقص
+if (action === 'none' && !ctx.pending && ((saved.product && (PRICEQ.test(userT) || TOTALQ.test(userT))) || (TOTALQ.test(userT) && findProduct(ctx.products, str(oo.product))))) action = 'draft_order';
+// الزبون قال صراحة "نحب نطلب/نشري" على منتج معروف والمساعد ما بداش الطلبية → الكود يبداها (ويقترح المتوفر بالضبط إذا نفد)
+const BUY = /نطلب|نشري|نشريه|نشريها|نحب نديه|نحب نديها|نحب ناخذ|نحب ناخدو|نكومندي|commander|je prends|je commande|ncommandi|nechri/i;
+if (action === 'none' && !ctx.pending && BUY.test(userT)) {
+  // المساعد ساعات يخلي order فارغ → ناخذو المنتج والمقاس واللون من كلام الزبون مباشرة
+  const bp = findProduct(ctx.products, str(oo.product)) || findProduct(ctx.products, str(ctx.user_text));
+  if (bp) {
+    action = 'draft_order'; ai.order = oo;
+    if (!str(oo.product)) oo.product = bp.code || bp.name;
+    const ut = ' ' + userT + ' ';
+    if (!str(oo.size)) oo.size = bp.sizes.find((z) => saidSize(z, ut)) || '';
+    if (!str(oo.color)) oo.color = bp.colors.find((c) => saidColor(c, ut)) || '';
+  }
+}
+// المساعد قال "أكّد" بصح ما كانتش طلبية تستنى (ما خرجش الملخص) → نكملو الطلبية ونبعثو الملخص قبل
+if (action === 'confirm_order' && !ctx.pending && (saved.product || findProduct(ctx.products, str(oo.product)))) action = 'draft_order';
 if (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_orders.some((x) => x.status === ST.confirmed)) {
   reply = L('باش نسجّل الطلبية لازم نكملو المعلومات: واش من منتج تحب؟', 'Pour enregistrer la commande il me manque des infos : quel produit voulez-vous ?');
 }
@@ -88,7 +135,36 @@ const out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notif
 // صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول
 const shown = str(ai.show_product) ? findProduct(ctx.products, ai.show_product) : null;
 const shownImg = productImage(shown, str(ai.show_color));
-if (/^https?:\/\//.test(shownImg)) out.image_url = shownImg;
+if (/^https?:\/\//.test(shownImg)) {
+  out.image_url = shownImg;
+  // راهو يبعث الصورة: ما يسقسيش "تحب تشوفو؟" → "هاو تصويرتو 👇" + سؤال المقاس
+  const OFFER = /[^.!؟?\n]*(نحطلك|نبعثلك|نبعثلك الصورة|نوريلك|نورّيلك|نوريك|تحب تشوف|تحب نوريك|تحب نبعثلك|voulez-vous voir|je vous montre)[^.!؟?\n]*[؟?]?\s*$/i;
+  if (OFFER.test(out.reply)) {
+    const nextQ = shown && shown.sizes.length ? L(' واش من مقاس تلبس؟', ' Quelle taille faites-vous ?') : '';
+    out.reply = out.reply.replace(OFFER, '').trim() + L(' هاو تصويرتو 👇', ' Voici la photo 👇') + nextQ;
+  }
+  // "هاو تصويرتو" لازم تجي نقية قبل السؤال (المساعد ساعات يلصق معاها كلام ما عندو معنى: "هاو تصويرتو دايما شباب ، ...")
+  const PH = /هاو\s*(تصويرتو|تصويرتها|التصويرة|الصورة)\s*(👇)?\s*([^،,.!؟?\n👇\d]{0,25}[،,.!])?\s*/u;
+  if (!FR && PH.test(out.reply)) {
+    const words = ctx.products.map((p) => normAr(p.name.split(' ')[0])).filter((w) => w.length > 2);
+    let r = out.reply.replace(PH, (m, a, b, junk) => (junk && words.some((w) => normAr(junk).includes(w)) ? ' ' + junk + ' ' : ' ')).replace(/\s+/g, ' ').trim();
+    const qm = r.match(/[^.!؟?،\n]*[؟?]\s*$/);
+    const head = (qm ? r.slice(0, qm.index) : r).trim().replace(/[.،,\s]+$/, '');
+    r = (head ? head + (/[!]$/.test(head) ? ' ' : '، ') : '') + 'هاو تصويرتو 👇' + (qm ? ' ' + qm[0].trim() : '');
+    out.reply = r.replace(/^[،,\s]+/, '');
+  }
+}
+
+// زبون بالفرنسية: المساعد ساعات يخلط جمل بالعربية (غير أسماء المنتجات مسموحة) → نبنيو الرد بالفرنسية من الجدول
+if (FR) {
+  out.reply = out.reply.replace(/\s*دج/g, ' DA');
+  let rest = out.reply; ctx.products.forEach((p) => { rest = rest.split(p.name).join(''); });
+  const p = shown || findProduct(ctx.products, str(oo.product));
+  if (/[\u0600-\u06FF]{2,}/.test(rest) && p) {
+    const okS = p.sizes.filter((z) => !(p.out || []).some((x) => x.size === z && !x.color));
+    out.reply = `${p.code ? p.code + ' · ' : ''}${p.name} : ${fmtDA(p.price)} DA${p.old_price > p.price ? ` (au lieu de ${fmtDA(p.old_price)} DA)` : ''}.${out.image_url ? ' Voici la photo 👇' : ''}${okS.length ? ` Quelle taille faites-vous ? Disponible : ${okS.join(', ')}` : ''}`;
+  }
+}
 
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
@@ -96,35 +172,50 @@ const prev = ctx.pending || saved;
 const known = ctx.last || {};
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
-function ask(text) { out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
+let HINT = ''; // المجموع إذا الزبون سقسى عليه
+function ask(text) { if (HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) text = HINT + '\n' + text; out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
 const DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للدار', 'à domicile'));
 const DTIME0 = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
 const DTIME = FR ? DTIME0.replace(/\s*(حتى|إلى|الى)\s*/g, ' à ').replace(/\s*(ساعة|ساعات|سا)/g, 'h').replace(/أيام|ايام|يوم/g, 'jours').replace(/\s+/g, ' ').trim() : DTIME0;
 
 if (action === 'draft_order') {
+  const product = findProduct(ctx.products, pick('product'));
+  // المقاس واللون: نقبلوهم غير إذا الزبون قالهم بصح (ولا كانو في الطلبية من قبل)، المساعد ساعات يخترعهم
+  const trusted = (v, k, said, list) => !!v && (list.length === 1 || v === str((ctx.pending || {})[k]) || v === str(saved[k]) || said(v));
+  const cS = product ? product.sizes.find((x) => normAr(x) === normAr(pick('size'))) : '';
+  const vSize = cS && trusted(cS, 'size', saidSize, product.sizes) ? cS : '';
+  const cC = product ? product.colors.find((x) => normAr(x) === normAr(pick('color'))) : '';
+  const vColor = cC && trusted(cC, 'color', saidColor, product.colors) ? cC : (product && product.colors.length === 1 ? product.colors[0] : '');
   { // نحفظو اللي تجمّع حتى دُرك (يتمسح كي يوصل الملخص)
-    const R = {}; ['product', 'size', 'color', 'qty', 'wilaya', 'name', 'phone', 'commune', 'address'].forEach((k) => { R[k] = pick(k); });
+    const R = {}; ['product', 'qty', 'wilaya', 'name', 'phone', 'commune', 'address'].forEach((k) => { R[k] = pick(k); });
+    R.size = vSize; R.color = vColor;
     const t = str(ctx.user_text); const cm0 = t.match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
     if (!str(o.commune) && cm0) R.commune = cm0[1];
     R.dtype = /مكتب|bureau|stop ?desk/i.test(t) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(t) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
     drafts[ctx.psid] = { t: Date.now(), o: R };
   }
   const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');
-  const product = findProduct(ctx.products, pick('product'));
   if (!product) return ask(L(`واش من منتج تحب؟ عندنا: ${avail}`, `Quel produit voulez-vous ? Nous avons : ${avail}`));
   if (!product.available) return ask(L(`سمحلي، ${product.name} ما راهوش متوفر دُرك 🙏 تحب تشوف منتج آخر؟`, `Désolé, ${product.name} n'est pas disponible actuellement 🙏 Un autre produit vous intéresse ?`));
-  let size = pick('size');
-  if (product.sizes.length) {
-    const s = product.sizes.find((x) => normAr(x) === normAr(size));
-    if (!s) return ask(L(`واش من مقاس تحب في ${product.name}؟ المتوفر: ${product.sizes.join('، ')}`, `Quelle taille pour ${product.name} ? Disponible : ${product.sizes.join(', ')}`));
-    size = s;
-  } else size = '';
-  let color = pick('color');
-  if (product.colors.length) {
-    const c = product.colors.find((x) => normAr(x) === normAr(color));
-    if (!c) return ask(L(`واش من لون تحب؟ المتوفر: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));
-    color = c;
-  } else color = '';
+  HINT = L(`${product.name} بـ ${fmtDA(product.price)} دج، والتوصيل حسب الولاية.`, `${product.name} : ${fmtDA(product.price)} DA, livraison selon la wilaya.`);
+  { // الزبون سقسى على الطوطال قبل ما يكمل: إذا نعرفو الولاية ونوع التوصيل نعطيوه المجموع كامل
+    const wq0 = pick('wilaya') || known.wilaya || '';
+    const n0 = /^\d{1,2}$/.test(String(wq0).trim()) ? Number(wq0) : wilayaCode(wq0);
+    const w0 = n0 ? ctx.delivery.find((d) => Number(d.code) === n0) : findByName(ctx.delivery, 'wilaya', wq0);
+    const t0 = /مكتب|bureau|stop ?desk/i.test(userT) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userT) ? 'home' : (str(prev.dtype) || str(o.delivery_type) || str((drafts[ctx.psid] || {}).o?.dtype));
+    const d0 = /office|مكتب/.test(t0) ? 'office' : /home|دار/.test(t0) ? 'home' : '';
+    const q0 = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\D/g, ''), 10) || 1;
+    const dp0 = w0 && d0 ? (d0 === 'office' ? w0.office : w0.home) : 0;
+    if (w0 && dp0) HINT = L(`${product.name}: ${fmtDA(product.price * q0)} + ${fmtDA(dp0)} توصيل ${DT(d0)} لـ${w0.wilaya} = ${fmtDA(product.price * q0 + dp0)} دج.`, `${product.name} : ${fmtDA(product.price * q0)} + ${fmtDA(dp0)} livraison = ${fmtDA(product.price * q0 + dp0)} DA.`);
+    else if (w0) HINT = L(`${product.name} بـ ${fmtDA(product.price)} دج + التوصيل لـ${w0.wilaya}: للمكتب ${fmtDA(w0.office)} دج، للدار ${fmtDA(w0.home)} دج.`, `${product.name} : ${fmtDA(product.price)} DA + livraison ${w0.wilaya} : bureau ${fmtDA(w0.office)} DA, domicile ${fmtDA(w0.home)} DA.`);
+  }
+  const size = product.sizes.length ? vSize : '';
+  if (product.sizes.length && !size) {
+    const okS = product.sizes.filter((z) => !(product.out || []).some((x) => x.size === z && !x.color));
+    return ask(L(`واش من مقاس تلبس في ${product.name}؟ كاين: ${okS.join('، ')}${product.fit && !/^المقاس عادي$/.test(product.fit) ? ` (${product.fit})` : ''}`, `Quelle taille pour ${product.name} ? Disponible : ${okS.join(', ')}`));
+  }
+  const color = product.colors.length ? vColor : '';
+  if (product.colors.length && !color) return ask(L(`واش من لون تحب؟ كاين: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));
   // مقاس/لون نفد: نقولها ونقترحو المتوفر
   if (isOut(product, size, color)) {
     const okColors = product.colors.filter((c) => !isOut(product, size, c));
@@ -146,6 +237,7 @@ if (action === 'draft_order') {
   const dt = /office|مكتب|bureau|stop/i.test(dts) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(dts) ? 'home' : '';
   if (!dt) return ask(L(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`, `Livraison ${w.wilaya} : au bureau ${fmtDA(w.office)} DA, à domicile ${fmtDA(w.home)} DA. Vous préférez ?`));
   const dprice = dt === 'office' ? w.office : w.home;
+  if (dprice) HINT = L(`${product.name}: ${fmtDA(product.price * qty)} + ${fmtDA(dprice)} توصيل ${DT(dt)} = ${fmtDA(product.price * qty + dprice)} دج.`, `${product.name} : ${fmtDA(product.price * qty)} + ${fmtDA(dprice)} livraison = ${fmtDA(product.price * qty + dprice)} DA.`);
   if (!dprice) return ask(L(`سمحلي، التوصيل ${DT(dt)} ما كانش لـ${w.wilaya}. نبعثوهالك ${DT(dt === 'office' ? 'home' : 'office')}؟`, `Désolé, pas de livraison ${DT(dt)} pour ${w.wilaya}. On livre ${DT(dt === 'office' ? 'home' : 'office')} ?`));
   const name = str(o.name) || prev.name || known.name || '';
   if (name.length < 3) return ask(L('عطيني الاسم واللقب من فضلك 🙏', 'Votre nom et prénom svp 🙏'));
