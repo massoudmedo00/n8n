@@ -254,4 +254,31 @@ v = run('شحال S02؟', { reply: 'S02 بـ 4,800 دج.', action: 'none' });
 check(v.reply === 'S02 بـ 4,800 دج.' && !v.guard, 'guard: correct price untouched');
 v = run('شحال 2 حبات S02 للمكتب؟', { reply: 'S02: 9,600 + 400 توصيل للمكتب = 10,000 دج.', action: 'none' });
 check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty totals untouched: ' + v.reply);
+
+// 🎓 التدريب / 📚 الأسلوب / 🔁 المتابعة / 📞 قائمة الاتصال
+{
+  const code = (f) => fs.readFileSync(path.join(__dirname, '../src/' + f), 'utf8');
+  const exec = (f, nodesMap, input) => new Function('$', '$input', code(f))((n) => ({ first: () => (nodesMap[n] || [])[0], all: () => nodesMap[n] || [] }), { first: () => input[0], all: () => input });
+  const PAGE = '111'; const msg = (from, t, i) => ({ message: t, from: { id: from }, created_time: '2026-01-0' + i });
+  const conv = (u) => ({ participants: { data: [{ id: PAGE }, { id: u }] }, messages: { data: [
+    msg(PAGE, 'هاو تصويرتو 👇', 5), msg(PAGE, 'مرحبا بيك خويا 🌹 كاين، تحب مقاس؟', 4), msg(u, 'السلام عندكم S02؟', 3), msg(PAGE, 'بصحتك خويا 🙏', 2), msg(u, 'يعطيك الصحة', 1)] } });
+  let r = exec('train_prep.js', {}, [{ json: { data: ['u1', 'u2', 'u3', 'u4'].map(conv) } }])[0].json;
+  check(r.convs === 4 && r.owner_msgs === 8 && r.bot_skipped === 4 && r.enough && /صاحب المتجر: مرحبا بيك خويا/.test(r.text) && !/هاو تصويرتو/.test(r.text) && /زبون: السلام/.test(r.text), 'train_prep: ' + JSON.stringify({ ...r, text: r.text.slice(0, 80) }));
+  check(!exec('train_prep.js', {}, [{ json: { data: [conv('u1')] } }])[0].json.enough, 'train_prep: not enough');
+  const g = { candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify({ style: 'يسلم بـ«مرحبا بيك خويا» ويستعمل 🌹. السعر 4,800 دج.', phrases: ['مرحبا بيك خويا', 'عيطلي 0555123456'], faq: [{ q: 'شحال S02؟', a: 'بـ 4800 دج خويا' }, { q: 'توصلو لوهران؟', a: 'واه نوصلو لكل الولايات' }], avoid: ['حضرتك'] }) + '\n```' }] } }] };
+  r = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: g }])[0].json;
+  check(r.ok && /مرحبا بيك خويا/.test(r.style) && !/4,?800/.test(r.style) && !/0555/.test(r.style) && /توصلو لوهران/.test(r.style) && r.faq === 2, 'train_save: ' + r.style);
+  check(!exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: {} }] }, [{ json: { candidates: [] } }])[0].json.ok, 'train_save: empty');
+  r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX', user_text: 'x' } }] }, [{ json: { style: '- طريقة الهدرة: قصيرة' } }])[0].json;
+  check(r.user_text === 'x' && /^CTX\n\n## أسلوب صاحب المتجر/.test(r.context) && /قصيرة/.test(r.context), 'style_merge adds style');
+  r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX' } }] }, [{ json: { error: 'relation "bot_kb" does not exist' } }])[0].json;
+  check(r.context === 'CTX', 'style_merge: no table → unchanged');
+  const st = (o) => ({ json: { psid: 'P9', state: JSON.stringify(o) } });
+  let f = exec('followup.js', {}, [st({ draft: { o: { product: 'S02 · صباط سكيت كلاسيك' } }, lastq: 'واش من مقاس؟' }), st({ lastq: '📋 ملخص الطلبية\nنأكدو الطلبية؟', lang: 'fr' }), st({ lastq: 'سلام' })]);
+  check(f.length === 2 && /مازال حاب صباط سكيت كلاسيك؟/.test(f[0].json.text) && f[0].json.kind === 'draft' && f[1].json.kind === 'pending' && /confirmation/.test(f[1].json.text), 'followup: ' + f.map((x) => x.json.text).join(' | '));
+  const rows = [{ json: { psid: '1', state: { t: 1796856255099, fu_kind: 'draft', draft: { o: { product: 'S02 · صباط سكيت كلاسيك', wilaya: 'وهران', phone: '0555123456' } } } } }, { json: { psid: '2', state: { fu_kind: 'pending', profile: { phone: '0666000000' } } } }];
+  f = exec('call_list.js', { '📞 زبائن ما ردوش': rows }, [{ json: { first_name: 'Abd', last_name: 'Kader' } }, { json: { error: 'x' } }])[0].json;
+  check(f.ids.join() === '1,2' && /Abd Kader — 📞 0555123456/.test(f.text) && /طلبية تستنى التأكيد/.test(f.text) && /وهران/.test(f.text), 'call_list: ' + f.text);
+  check(exec('call_list.js', { '📞 زبائن ما ردوش': [] }, []).length === 0, 'call_list: empty');
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);

@@ -399,6 +399,124 @@ const connections = {
   'إشعار التاجر؟': { main: m('🔔 إشعار التاجر (تيليغرام)') },
 };
 for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entries(loop)) connections[k] = { main: m(...v) };
+// ===== 📚 أسلوب صاحب المتجر + 🎓 التدريب على محادثات الصفحة + 🔁 المتابعة + 📞 قائمة الاتصال =====
+const pg = (query, params, extra = {}) => ({ operation: 'executeQuery', query, options: params ? { queryReplacement: params } : {} });
+const graphGet = (node, edge, paramsExpr) => ({ hostUrl: 'graph.facebook.com', httpRequestMethod: 'GET', graphApiVersion: 'v23.0', node, edge,
+  options: { queryParametersJson: '={{ JSON.stringify(' + paramsExpr + ') }}' } });
+const tg = (text, extra = {}) => add(text[0], 'n8n-nodes-base.telegram', 1.2, text[1], {
+  resource: 'message', operation: 'sendMessage', chatId: "={{ $('⚙️ إعدادات المتابعة').first().json.telegram_chat_id }}", text: text[2],
+  additionalFields: { appendAttribution: false },
+}, { credentials: TG_CRED, retryOnFail: true, maxTries: 2, waitBetweenTries: 3000, onError: 'continueRegularOutput', ...extra });
+// 📚 كل رسالة: نقراو الأسلوب المحفوظ ونزيدوه للسياق (إذا الجدول مازال ما كانش → والو)
+add('📚 أسلوب صاحب المتجر', 'n8n-nodes-base.postgres', 2.6, [2860, 860], pg("SELECT v AS style FROM bot_kb WHERE k = 'style'"),
+  { credentials: PG_CRED, alwaysOutputData: true, onError: 'continueRegularOutput' });
+add('📚 نزيدو الأسلوب', 'n8n-nodes-base.code', 2, [3000, 860], { jsCode: src('style_merge.js') });
+connections['5. تجهيز السياق'] = { main: m('📚 أسلوب صاحب المتجر') };
+connections['📚 أسلوب صاحب المتجر'] = { main: m('📚 نزيدو الأسلوب') };
+connections['📚 نزيدو الأسلوب'] = { main: m('6. المساعد الذكي') };
+// إعدادات المهام المجدولة (التدريب، المتابعة، قائمة الاتصال)
+const task = (name, pos, t) => add(name, 'n8n-nodes-base.set', 3.4, pos, { assignments: { assignments: [{ id: id(), name: 'task', value: t, type: 'string' }] }, options: {} });
+add('⚙️ إعدادات المتابعة', 'n8n-nodes-base.set', 3.4, [440, 1700], {
+  assignments: { assignments: [{ id: id(), name: 'telegram_chat_id', value: TG_CHAT, type: 'string' }] }, includeOtherFields: true, options: {},
+});
+add('🧭 أي مهمة؟', 'n8n-nodes-base.if', 2.2, [660, 1700], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.task }}', rightValue: 'call', operator: { type: 'string', operation: 'equals' } }],
+    combinator: 'and' }, options: {},
+});
+// 🎓 التدريب: نقراو آخر 30 محادثة تاع الصفحة، Gemini يستخرج طريقة هدرة صاحب المتجر والأسئلة اللي يعاودوها الزبائن
+add('🎓 تدريب البوت (يدوي)', 'n8n-nodes-base.manualTrigger', 1, [0, 1400], {});
+add('🎓 كل أسبوع', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 1600], { rule: { interval: [{ field: 'weeks', weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 4 }] } });
+task('🎓 قرار التدريب', [220, 1500], 'train');
+add('🎓 محادثات الصفحة', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 1400],
+  graphGet('me', 'conversations', "{ fields: 'participants,updated_time,messages.limit(40){message,from,created_time}', limit: 30, platform: 'messenger' }"),
+  fb({ retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 }));
+add('🎓 تجهيز المحادثات', 'n8n-nodes-base.code', 2, [1320, 1400], { jsCode: src('train_prep.js') });
+add('🎓 كافي؟', 'n8n-nodes-base.if', 2.2, [1540, 1400], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.enough }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+const TRAIN_PROMPT = 'هذي محادثات حقيقية بين صاحب متجر جزائري على مسنجر وزبائنو. حلل كيفاش يهدر صاحب المتجر باش بوت يقلد الطريقة تاعو بالضبط. رجع JSON برك بهذا الشكل: {"style": "وصف قصير (4 حتى 8 جمل): كيفاش يسلم، كيفاش ينادي الزبون (خويا، أختي، ...)، طول الجمل، الإيموجي، دارجة ولا فرنسية، كيفاش يختم ويدفع الزبون يطلب", "phrases": ["عبارات يعاودها بالحرف، من 8 حتى 15"], "faq": [{"q": "سؤال يعاودوه الزبائن", "a": "كيفاش يجاوب صاحب المتجر بالطريقة تاعو"}], "avoid": ["حوايج يتجنبها"]}. faq من 5 حتى 12. القواعد: ما تكتبش أسعار ولا أرقام هواتف ولا أسماء زبائن ولا عناوين (الأسعار تجي من جدول المتجر). تجاهل الردود اللي باينة أوتوماتيكية. اكتب بالدارجة الجزائرية بالحروف العربية.';
+add('🎓 Gemini: تحليل الأسلوب', 'n8n-nodes-base.httpRequest', 4.2, [1760, 1300], {
+  method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent',
+  authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${JSON.stringify(TRAIN_PROMPT)} + '\\n\\n' + $json.text }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192, responseMimeType: 'application/json' } }) }}`,
+  options: { timeout: 90000 },
+}, { credentials: GEM_CRED, retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 });
+add('🎓 نحفظو الأسلوب', 'n8n-nodes-base.code', 2, [1980, 1300], { jsCode: src('train_save.js') });
+add('🎓 تعلم حاجة؟', 'n8n-nodes-base.if', 2.2, [2200, 1300], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.ok }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🎓 جدول المعرفة', 'n8n-nodes-base.postgres', 2.6, [2420, 1300],
+  pg('CREATE TABLE IF NOT EXISTS bot_kb (k text PRIMARY KEY, v text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'), { credentials: PG_CRED, executeOnce: true });
+add('🎓 حفظ في القاعدة', 'n8n-nodes-base.postgres', 2.6, [2640, 1300],
+  pg("INSERT INTO bot_kb (k, v) VALUES ('style', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now() RETURNING k, length(v) AS chars",
+    "={{ [ $('🎓 نحفظو الأسلوب').first().json.style ] }}"), { credentials: PG_CRED });
+tg(['🎓 خبر التاجر', [2860, 1300], "={{ '🎓 البوت تعلّم الطريقة تاعك من ' + $('🎓 نحفظو الأسلوب').first().json.convs + ' محادثة (' + $('🎓 نحفظو الأسلوب').first().json.faq + ' سؤال يعاودوه الزبائن). من درك يهدر كيفك 👌' }}"]);
+tg(['🎓 ما كفاش', [1760, 1500], "={{ '🎓 ما لقيتش محادثات كافية في الصفحة باش البوت يتعلم الطريقة تاعك (' + $json.convs + ' محادثة فيها ردودك). جاوب على زبائن بيدك وعاود جرب.' }}"]);
+// 🔁 المتابعة: كل نص ساعة، زبون مهتم سكت من 2 حتى 22 ساعة → رسالة وحدة (داخل 24 ساعة تاع مسنجر، بين 9 الصباح و10 الليل)
+add('⏰ متابعة الزبائن', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 1800], { rule: { interval: [{ field: 'minutes', minutesInterval: 30 }] } });
+const MS = (i) => `(extract(epoch FROM now() - interval '${i}') * 1000)::bigint`;
+add('🔁 زبائن نتابعوهم', 'n8n-nodes-base.postgres', 2.6, [440, 1800], pg(`SELECT psid, state FROM bot_state
+WHERE (busy_until IS NULL OR busy_until < now())
+  AND state ? 't'
+  AND (state->>'t')::bigint BETWEEN ${MS('22 hours')} AND ${MS('2 hours')}
+  AND ((jsonb_typeof(state->'draft') = 'object' AND coalesce(state->'draft'->'o'->>'product', '') <> '') OR coalesce(state->>'lastq', '') LIKE '%📋%')
+  AND coalesce((state->>'fu_t')::bigint, 0) < (state->>'t')::bigint
+  AND coalesce((state->>'handoff_t')::bigint, 0) < ${MS('24 hours')}
+  AND extract(hour FROM now() AT TIME ZONE 'Africa/Algiers') BETWEEN 9 AND 21
+ORDER BY (state->>'t')::bigint
+LIMIT 20`), { credentials: PG_CRED, onError: 'continueErrorOutput' });
+add('✍️ رسالة المتابعة', 'n8n-nodes-base.code', 2, [660, 1800], { jsCode: src('followup.js') });
+add('📤 إرسال المتابعة', 'n8n-nodes-base.facebookGraphApi', 1, [880, 1800],
+  graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.text }) }`), fb({ onError: 'continueRegularOutput' }));
+add('💾 تسجيل المتابعة', 'n8n-nodes-base.postgres', 2.6, [1100, 1800],
+  pg("UPDATE bot_state SET state = state || jsonb_build_object('fu_t', $2::bigint, 'fu_kind', $3::text, 'lastq', $4::text) WHERE psid = $1::text RETURNING psid",
+    "={{ ((f) => [ f.psid, String(f.fu_t), f.kind, f.text ])($('✍️ رسالة المتابعة').item.json) }}"), { credentials: PG_CRED, onError: 'continueRegularOutput' });
+// 📞 كل نهار على 7 العشية: اللي بعثنالهم متابعة وما ردوش → قائمة في تيليغرام باش صاحب المتجر يعيطلهم
+add('📞 كل عشية', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 2000], { rule: { interval: [{ field: 'days', triggerAtHour: 19 }] } });
+task('📞 قرار الاتصال', [220, 2000], 'call');
+add('📞 زبائن ما ردوش', 'n8n-nodes-base.postgres', 2.6, [1100, 2000], pg(`SELECT psid, state FROM bot_state
+WHERE coalesce((state->>'fu_t')::bigint, 0) > coalesce((state->>'t')::bigint, 0)
+  AND (state->>'fu_t')::bigint BETWEEN ${MS('7 days')} AND ${MS('3 hours')}
+  AND coalesce((state->>'call_t')::bigint, 0) < (state->>'fu_t')::bigint
+ORDER BY (state->>'fu_t')::bigint
+LIMIT 30`), { credentials: PG_CRED, onError: 'continueErrorOutput' });
+add('👤 اسم الزبون', 'n8n-nodes-base.facebookGraphApi', 1, [1320, 2000], graphGet('={{ $json.psid }}', '', "{ fields: 'first_name,last_name' }"), fb({ onError: 'continueRegularOutput' }));
+add('📞 قائمة الاتصال', 'n8n-nodes-base.code', 2, [1540, 2000], { jsCode: src('call_list.js') });
+tg(['📞 إرسال القائمة', [1760, 2000], '={{ $json.text }}'], { onError: 'continueErrorOutput' });
+add('📞 تسجيل الإرسال', 'n8n-nodes-base.postgres', 2.6, [1980, 2000],
+  pg("UPDATE bot_state SET state = state || jsonb_build_object('call_t', (extract(epoch FROM now()) * 1000)::bigint) WHERE psid = ANY ($1::text[])",
+    "={{ [ '{' + $('📞 قائمة الاتصال').first().json.ids.join(',') + '}' ] }}"), { credentials: PG_CRED });
+Object.assign(connections, {
+  '🎓 تدريب البوت (يدوي)': { main: m('🎓 قرار التدريب') },
+  '🎓 كل أسبوع': { main: m('🎓 قرار التدريب') },
+  '🎓 قرار التدريب': { main: m('⚙️ إعدادات المتابعة') },
+  '📞 كل عشية': { main: m('📞 قرار الاتصال') },
+  '📞 قرار الاتصال': { main: m('⚙️ إعدادات المتابعة') },
+  // التدريب وقائمة الاتصال يستعملو نفس الإعدادات (تيليغرام)؛ task يقول شكون قلّع
+  '⚙️ إعدادات المتابعة': { main: m('🧭 أي مهمة؟') },
+  '🧭 أي مهمة؟': { main: m('📞 زبائن ما ردوش', '🎓 محادثات الصفحة') },
+  '🎓 محادثات الصفحة': { main: m('🎓 تجهيز المحادثات') },
+  '🎓 تجهيز المحادثات': { main: m('🎓 كافي؟') },
+  '🎓 كافي؟': { main: m('🎓 Gemini: تحليل الأسلوب', '🎓 ما كفاش') },
+  '🎓 Gemini: تحليل الأسلوب': { main: m('🎓 نحفظو الأسلوب') },
+  '🎓 نحفظو الأسلوب': { main: m('🎓 تعلم حاجة؟') },
+  '🎓 تعلم حاجة؟': { main: m('🎓 جدول المعرفة') },
+  '🎓 جدول المعرفة': { main: m('🎓 حفظ في القاعدة') },
+  '🎓 حفظ في القاعدة': { main: m('🎓 خبر التاجر') },
+  '⏰ متابعة الزبائن': { main: m('🔁 زبائن نتابعوهم') },
+  '🔁 زبائن نتابعوهم': { main: m('✍️ رسالة المتابعة') },
+  '✍️ رسالة المتابعة': { main: m('📤 إرسال المتابعة') },
+  '📤 إرسال المتابعة': { main: m('💾 تسجيل المتابعة') },
+  '📞 زبائن ما ردوش': { main: m('👤 اسم الزبون') },
+  '👤 اسم الزبون': { main: m('📞 قائمة الاتصال') },
+  '📞 قائمة الاتصال': { main: m('📞 إرسال القائمة') },
+  '📞 إرسال القائمة': { main: m('📞 تسجيل الإرسال') },
+});
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'Postgres Chat Memory',
   '7. التحقق من الرد', '🛡️ حارس الردود', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', 'رسالة 2؟', '⌨️ يكتب 2', '⏳ مهلة 2', '10ب. الرسالة 2', 'رسالة 3؟', '⌨️ يكتب 3', '⏳ مهلة 3', '10ج. الرسالة 3', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
