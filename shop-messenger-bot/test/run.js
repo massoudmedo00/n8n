@@ -265,6 +265,12 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   let r = exec('train_prep.js', {}, [{ json: { data: ['u1', 'u2', 'u3', 'u4'].map(conv) } }])[0].json;
   check(r.convs === 4 && r.owner_msgs === 8 && r.bot_skipped === 4 && r.enough && /صاحب المتجر: مرحبا بيك خويا/.test(r.text) && !/هاو تصويرتو/.test(r.text) && /زبون: السلام/.test(r.text), 'train_prep: ' + JSON.stringify({ ...r, text: r.text.slice(0, 80) }));
   check(!exec('train_prep.js', {}, [{ json: { data: [conv('u1')] } }])[0].json.enough, 'train_prep: not enough');
+  {
+    const aiConv = { participants: { data: [{ id: PAGE }, { id: 'u9' }] }, messages: { data: [msg(PAGE, 'سنيكرز بـ 6,500 دج. نحطو الطلبية؟', 2), msg('u9', 'شحال؟', 1)] } };
+    const autoConv = { participants: { data: [{ id: PAGE }, { id: 'u8' }] }, messages: { data: [msg(PAGE, 'متوسط ختي', 3), msg(PAGE, 'مرحبًا، نشكرك على تواصلك معنا.', 2), msg('u8', 'هل يمكنني الدردشة مع شخص ما؟', 1), msg('u8', 'القطيفة رقيقة؟', 1)] } };
+    const r2 = exec('train_prep.js', {}, [{ json: { data: ['u1', 'u2', 'u3'].map(conv).concat([aiConv, autoConv]) } }])[0].json;
+    check(r2.ai_convs === 1 && r2.convs === 4 && !/6,500/.test(r2.text) && !/نشكرك|الدردشة مع شخص/.test(r2.text) && /متوسط ختي/.test(r2.text), 'train_prep: AI convs + FB auto replies removed ' + JSON.stringify({ ...r2, text: '' }));
+  }
   const g = { candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify({ style: 'يسلم بـ«مرحبا بيك خويا» ويستعمل 🌹. السعر 4,800 دج.', phrases: ['مرحبا بيك خويا', 'عيطلي 0555123456'], faq: [{ q: 'شحال S02؟', a: 'بـ 4800 دج خويا' }, { q: 'توصلو لوهران؟', a: 'واه نوصلو لكل الولايات' }], avoid: ['حضرتك'] }) + '\n```' }] } }] };
   r = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: g }])[0].json;
   check(r.ok && /مرحبا بيك خويا/.test(r.style) && !/4,?800/.test(r.style) && !/0555/.test(r.style) && /توصلو لوهران/.test(r.style) && r.faq === 2, 'train_save: ' + r.style);
