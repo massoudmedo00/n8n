@@ -100,7 +100,7 @@ add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
   options: { fallbackOutput: 'extra', renameFallbackOutput: 'نص' },
 });
 const download = { url: '={{ $json.att_url }}', options: { response: { response: { responseFormat: 'file' } }, timeout: 30000 } };
-const AUDIO_SNIFF = "(((s) => s.substring(6, 11) === 'Z0eXA' ? 'video/mp4' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($('🔢 الصوت base64').item.json.b64 || '')) || ";
+const AUDIO_SNIFF = "(((s) => s.substring(6, 10) === 'Z0eX' ? 'video/mp4' : (s.startsWith('//E') || s.startsWith('//F')) ? 'audio/aac' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($('🔢 الصوت base64').item.json.b64 || '')) || ";
 const gemini = (dl, mime, prompt, maxTok, model = 'gemini-3.5-flash-lite', b64 = '$json.b64') => ({
   method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
