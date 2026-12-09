@@ -25,5 +25,11 @@ for (const c of convs) {
   const o = lines.filter((l) => l.startsWith('صاحب')).length;
   if (o && lines.some((l) => l.startsWith('زبون'))) { out.push(lines.slice(-30).join('\n')); owner += o; }
 }
-const text = out.map((x, i) => `### محادثة ${i + 1}\n${x}`).join('\n\n').slice(0, 60000);
-return [{ json: { convs: out.length, owner_msgs: owner, bot_skipped: skipped, ai_convs: aiConvs, enough: out.length >= 3 && owner >= 8, text } }];
+const own = out.map((x, i) => `### محادثة ${i + 1}\n${x}`).join('\n\n').slice(0, 45000);
+// محادثات مرجعية بالدارجة (متاجر جزائرية كيما تاعنا، مكتوبة يدوياً في ref_convs.json): باش البوت يتعلم يتعامل مع حالات ما صراتش عند صاحب المتجر
+const REFS = (typeof REF !== 'undefined' && Array.isArray(REF)) ? REF : [];
+const ref = REFS.map((c, i) => `### مرجع ${i + 1}\n` + c.map((l) => l.replace(/^ز: /, 'زبون: ').replace(/^ب: /, 'بائع: ')).join('\n')).join('\n\n').slice(0, 25000);
+const ownerOk = out.length >= 3 && owner >= 8;
+const text = (own ? '## أولاً: محادثات صاحب المتجر الحقيقية (هذي المرجع الأول للنبرة والطريقة)\n\n' + own : '')
+  + (ref ? '\n\n## ثانياً: محادثات مرجعية من متاجر جزائرية أخرى (للحالات والعبارات الدارجة برك، ماشي للمعلومات)\n\n' + ref : '');
+return [{ json: { convs: out.length, owner_msgs: owner, bot_skipped: skipped, ai_convs: aiConvs, ref_convs: REFS.length, enough: ownerOk || REFS.length >= 20, text } }];

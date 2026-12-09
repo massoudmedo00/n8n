@@ -431,13 +431,13 @@ task('🎓 قرار التدريب', [220, 1500], 'train');
 add('🎓 محادثات الصفحة', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 1400],
   graphGet('me', 'conversations', "{ fields: 'participants,updated_time,messages.limit(40){message,from,created_time}', limit: 30, platform: 'messenger' }"),
   fb({ retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 }));
-add('🎓 تجهيز المحادثات', 'n8n-nodes-base.code', 2, [1320, 1400], { jsCode: src('train_prep.js') });
+add('🎓 تجهيز المحادثات', 'n8n-nodes-base.code', 2, [1320, 1400], { jsCode: 'const REF = ' + JSON.stringify(JSON.parse(src('ref_convs.json'))) + ';\n' + src('train_prep.js') });
 add('🎓 كافي؟', 'n8n-nodes-base.if', 2.2, [1540, 1400], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
     conditions: [{ id: id(), leftValue: '={{ $json.enough }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
     combinator: 'and' }, options: {},
 });
-const TRAIN_PROMPT = 'هذي محادثات حقيقية بين صاحب متجر جزائري على مسنجر وزبائنو. حلل كيفاش يهدر صاحب المتجر باش بوت يقلد الطريقة تاعو بالضبط. رجع JSON برك بهذا الشكل: {"style": "وصف قصير (4 حتى 8 جمل): كيفاش يسلم، كيفاش ينادي الزبون (خويا، أختي، ...)، طول الجمل، الإيموجي، دارجة ولا فرنسية، كيفاش يختم ويدفع الزبون يطلب", "phrases": ["عبارات يعاودها بالحرف، من 8 حتى 15"], "faq": [{"q": "سؤال يعاودوه الزبائن", "a": "كيفاش يجاوب صاحب المتجر بالطريقة تاعو"}], "avoid": ["حوايج يتجنبها"]}. faq من 5 حتى 12. القواعد: ما تكتبش أسعار ولا أرقام هواتف ولا أسماء زبائن ولا عناوين (الأسعار تجي من جدول المتجر). تجاهل الردود اللي باينة أوتوماتيكية. اكتب بالدارجة الجزائرية بالحروف العربية.';
+const TRAIN_PROMPT = 'هذي محادثات مسنجر تاع متاجر جزائرية، في جوج أجزاء: (أولاً) محادثات صاحب المتجر الحقيقية، و(ثانياً) محادثات مرجعية من متاجر أخرى. الهدف: بوت يهدر كيما بنادم جزائري، بنفس نبرة صاحب المتجر، ويعرف يتعامل مع كل الحالات. خوذ النبرة والعبارات من الجزء الأول قبل كلش؛ ومن الجزء الثاني خوذ كيفاش يتعاملو مع الحالات (التوصيل، المقاس، الدفع عند الاستلام، التفاوض، الإلغاء، الشكاوي، الثقة، الفرانسي والعربيزي) بالدارجة. رجع JSON برك بهذا الشكل: {"style": "وصف (5 حتى 9 جمل): كيفاش يسلم، كيفاش ينادي الزبون (خويا، ختي، ...)، طول الجمل، الإيموجي، دارجة ولا فرنسية، كيفاش يختم ويدفع الزبون يطلب", "phrases": ["عبارات دارجة طبيعية يعاودها، من 10 حتى 20"], "faq": [{"q": "حالة ولا سؤال يعاودوه الزبائن", "a": "كيفاش يجاوب بالدارجة وبنفس النبرة"}], "avoid": ["حوايج يتجنبها"]}. faq من 10 حتى 20 وتغطي الحالات المختلفة. القواعد: ما تكتبش أسعار ولا أرقام هواتف ولا أسماء ولا عناوين ولا وعود (تخفيض، توصيل مجاني، ضمان، استبدال) — هذي المعلومات تجي من جدول المتجر برك؛ في الأجوبة قول مثلاً «نقولك السعر» ولا «حسب الولاية». تجاهل الردود الأوتوماتيكية. اكتب بالدارجة الجزائرية بالحروف العربية.';
 add('🎓 Gemini: تحليل الأسلوب', 'n8n-nodes-base.httpRequest', 4.2, [1760, 1300], {
   method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent',
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',

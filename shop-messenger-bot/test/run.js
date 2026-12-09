@@ -271,6 +271,13 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
     const r2 = exec('train_prep.js', {}, [{ json: { data: ['u1', 'u2', 'u3'].map(conv).concat([aiConv, autoConv]) } }])[0].json;
     check(r2.ai_convs === 1 && r2.convs === 4 && !/6,500/.test(r2.text) && !/نشكرك|الدردشة مع شخص/.test(r2.text) && /متوسط ختي/.test(r2.text), 'train_prep: AI convs + FB auto replies removed ' + JSON.stringify({ ...r2, text: '' }));
   }
+  {
+    const refCode = 'const REF = ' + fs.readFileSync(path.join(__dirname, '../src/ref_convs.json'), 'utf8') + ';\n' + code('train_prep.js');
+    const r3 = new Function('$', '$input', refCode)(() => ({}), { first: () => ({ json: { data: [] } }) })[0].json;
+    check(r3.ref_convs >= 50 && r3.enough && r3.convs === 0 && /بائع: /.test(r3.text) && /ثانياً/.test(r3.text) && !/أولاً/.test(r3.text), 'train_prep: reference convs alone are enough ' + r3.ref_convs);
+    const refs = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/ref_convs.json'), 'utf8'));
+    check(refs.every((c) => Array.isArray(c) && c.length >= 1 && c.every((l) => /^[زب]: /.test(l))) && !refs.flat().some((l) => /0[567]\d{8}|تخفيض\]/.test(l)), 'ref_convs: format ok, no phones/discount promises');
+  }
   const g = { candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify({ style: 'يسلم بـ«مرحبا بيك خويا» ويستعمل 🌹. السعر 4,800 دج.', phrases: ['مرحبا بيك خويا', 'عيطلي 0555123456'], faq: [{ q: 'شحال S02؟', a: 'بـ 4800 دج خويا' }, { q: 'توصلو لوهران؟', a: 'واه نوصلو لكل الولايات' }], avoid: ['حضرتك'] }) + '\n```' }] } }] };
   r = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: g }])[0].json;
   check(r.ok && /مرحبا بيك خويا/.test(r.style) && !/4,?800/.test(r.style) && !/0555/.test(r.style) && /توصلو لوهران/.test(r.style) && r.faq === 2, 'train_save: ' + r.style);
