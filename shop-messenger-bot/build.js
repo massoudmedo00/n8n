@@ -14,6 +14,7 @@ const GS_CRED = { googleSheetsOAuth2Api: { id: 'BC3FY9IcPNZM2TDS', name: 'Google
 const OR_CRED = { openRouterApi: { id: 'lpn3k8qKWoivFRiC', name: 'OpenRouter account' } };
 const FB_CRED = process.env.FB_CRED_ID ? { facebookGraphApi: { id: process.env.FB_CRED_ID, name: process.env.FB_CRED_NAME } } : undefined;
 const GEM_CRED = { googlePalmApi: { id: 'nDP8AZsGlxSV52hL', name: 'Google Gemini(PaLM) Api account' } };
+const PG_CRED = { postgres: { id: 'kBeq8vZk2Dzn9TLO', name: 'Postgres account' } };
 const TG_CRED = { telegramApi: { id: 'Ux98lZ0EkZT6gvo2', name: 'Telegram account' } };
 const TG_CHAT = process.env.TG_CHAT || '';
 const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 };
@@ -160,9 +161,10 @@ add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [17
 add('Gemini Lite (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2020, 540], {
   modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
 }, { credentials: GEM_CRED });
-add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [1860, 540], {
-  sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, contextWindowLength: 12,
-});
+// ذاكرة المحادثة في Postgres الداخلي تاع n8n (ما تتمسحش كي n8n يعاود يقلع، وتخدم مع وضع queue)
+add('Postgres Chat Memory', '@n8n/n8n-nodes-langchain.memoryPostgresChat', 1.4, [1860, 540], {
+  sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, tableName: 'n8n_chat_histories', contextWindowLength: 30,
+}, { credentials: PG_CRED });
 add('7. التحقق من الرد', 'n8n-nodes-base.code', 2, [2000, 300], { jsCode: withLib('validate.js') });
 add('8. نوع الكتابة', 'n8n-nodes-base.switch', 3.2, [2220, 300], {
   rules: { values: [switchRule('طلبية', 'write', ['order']), switchRule('تحويل للمسؤول', 'write', ['handoff'])] },
@@ -292,7 +294,7 @@ const connections = {
   '5. تجهيز السياق': { main: m('6. المساعد الذكي') },
   'Gemini (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
   'Gemini Lite (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
-  'ذاكرة المحادثة': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
+  'Postgres Chat Memory': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '6. المساعد الذكي': { main: m('7. التحقق من الرد', '7. التحقق من الرد') },
   '7. التحقق من الرد': { main: m('8. نوع الكتابة') },
   '8. نوع الكتابة': { main: m('سطر الطلبية', 'سطر التحويل', '9. تجهيز الإرسال') },
@@ -311,7 +313,7 @@ const connections = {
 };
 for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entries(loop)) connections[k] = { main: m(...v) };
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
-const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'ذاكرة المحادثة',
+const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'Postgres Chat Memory',
   '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
   'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 مهمة الصوت', '🔊 صوت في الخلفية', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
