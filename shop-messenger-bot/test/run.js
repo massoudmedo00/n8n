@@ -54,10 +54,11 @@ check(/1460353581641/.test(v.image_url), 'colour image ' + v.image_url);
 v = run('V04 مقاس M', { action: 'draft_order', order: { product: 'V04', size: 'M', color: 'بني', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
 v = run('واه', { action: 'confirm_order' });
 check(v.notify.includes('🛒') && v.notify.includes('0661223344'), 'notify on confirm: ' + v.notify);
+SDG.handoffs = {};
 v = run('واه', { action: 'handoff', reason: 'جملة' });
 check(v.notify.includes('🙋'), 'notify handoff');
 // المساعد نسى المكتب والبلدية (حالة حقيقية من التجريب): الطلبية الجزئية محفوظة
-orders = []; LANG = 'ar';
+orders = []; SDG.profiles = {}; SDG.handoffs = {}; LANG = 'ar';
 v = run('نحب نطلب العطر الرجالي، انا في باتنة نستلمو من المكتب، جاكيت مقاس M', { action: 'draft_order', order: { product: 'V04', size: 'M', color: 'بني', wilaya: 'باتنة', delivery_type: 'office' } });
 check(v.write === 'none' && v.reply.includes('الاسم'), 'partial asks name: ' + v.reply);
 v = run('محمد بن علي، 0661 22 33 44، بلدية باتنة', { action: 'none', reply: 'اعطيني البلدية والعنوان', order: { product: 'جاكيت بومبر', wilaya: 'باتنة', delivery_type: 'home', name: 'محمد بن علي', phone: '0661 22 33 44' } });
@@ -66,7 +67,7 @@ check(!SDG.drafts['P1'], 'draft cleared after summary');
 v = run('حبيت نبدل للدار', { action: 'draft_order', order: { address: 'حي 500 مسكن' } });
 check(v.write === 'order' && v.row['نوع_التوصيل'] === 'دار' && !/حبيت/.test(''), 'switch to home (حبيت not misread): ' + JSON.stringify(v.row || v.reply));
 // ===== متجر الملابس: مقاس/لون نفد، رمز المنتج، صورة اللون مع الملخص =====
-orders = [];
+orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('S01 مقاس 45', { action: 'draft_order', order: { product: 'S01', size: '45', color: 'أحمر' } });
 check(v.write === 'none' && /نفد/.test(v.reply) && /40/.test(v.reply), 'sold-out size: ' + v.reply);
 v = run('V01 XXL أسود', { action: 'draft_order', order: { product: 'تيشورت قطن بازيك', size: 'XXL', color: 'أسود' } });
@@ -89,7 +90,7 @@ check(v.reply === 'ماشي متوفرة عندنا هذي، بصح كاين س�
 v = run('x', null, '{"reply": "مرحبا", "action": "handoff", "reason": "جملة", "order": {"product": "عطر"');
 check(v.action === 'handoff' && v.write === 'handoff', 'broken json fields: ' + v.action);
 // الفرنسية: أسئلة وملخص بالفرنسية
-orders = []; LANG = 'fr';
+orders = []; SDG.profiles = {}; SDG.handoffs = {}; LANG = 'fr';
 v = run('Je veux la veste taille L', { action: 'draft_order', order: { product: 'V04', size: 'L', color: 'بني', wilaya: 'Alger', delivery_type: 'domicile' } });
 check(/nom et prénom/.test(v.reply), 'fr ask name: ' + v.reply);
 v = run('Karim Benali, 0661 22 33 44, Kouba, cité 5 juillet bt 3', { action: 'draft_order', order: { product: 'V04', size: 'L', color: 'بني', wilaya: '16', delivery_type: 'home', name: 'Karim Benali', phone: '0661 22 33 44', commune: 'Kouba', address: 'cité 5 juillet bt 3' } });
@@ -99,14 +100,14 @@ v = run('oui', { reply: 'Parfait, votre commande est confirmée ✅', action: 'n
 check(v.write === 'order' && v.row['الحالة'] === 'مؤكدة' && /confirmée/.test(v.reply), 'fr claim→confirm: ' + v.write);
 LANG = 'ar';
 // ادعاء تأكيد بلا طلبية خلاص → ما نكذبوش
-orders = [];
+orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('واه', { reply: 'تم تأكيد طلبيتك ✅', action: 'none' });
 check(v.write === 'none' && !/تم تأكيد/.test(v.reply), 'false confirm claim removed: ' + v.reply);
 // ادعاء إلغاء مع طلبية معلقة
 run('V04 M', { action: 'draft_order', order: { product: 'V04', size: 'M', color: 'بني', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
 v = run('ألغيها من فضلك', { reply: 'تم إلغاء طلبيتك', action: 'none' });
 check(v.write === 'order' && v.row['الحالة'] === 'ملغاة', 'cancel claim→cancel');
-orders = [];
+orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('x', { reply: 'ما فهمتش الصورة، شنو تبغى بالضبط؟ عندنا برشا حوايج، واش تبي تشوف؟', action: 'none' });
 check(v.reply === 'ما فهمتش الصورة، واش تحب بالضبط؟ عندنا بزاف حوايج، واش تحب تشوف؟', 'dialect filter: ' + v.reply);
 v = run('x', { reply: 'نبيعو صباط شنوع تحب؟ الشنوة', action: 'none' });
@@ -143,7 +144,7 @@ check(v.write === 'order' && v.row['الحالة'] === 'مؤكدة' && orders.so
 v = run('عندكم تيشورت؟', { reply: 'واش راك مهتم بيها؟ تحب نبعثولها لك؟', action: 'none' });
 check(/عجبك/.test(v.reply) && /نبعثوهالك/.test(v.reply), 'wording filter: ' + v.reply);
 // ===== تجارب حية (9 ديسمبر): ترحيب مكرر، "هاو تصويرتو" فيها كلام زايد =====
-SDG.hist = {}; SDG.drafts = {}; orders = [];
+SDG.hist = {}; SDG.drafts = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('سلام عليكم', { reply: 'وعليكم السلام خويا، مرحبا بيك. واش راك تحوس؟', action: 'none' });
 check(/مرحبا بيك/.test(v.reply), 'first greeting kept: ' + v.reply);
 v = run('لبسة', { reply: 'مرحبا بيك، عندنا تيشورتات وجاكيتات. واش تحب تشوف؟', action: 'none' });
@@ -156,10 +157,10 @@ LANG = 'fr'; SDG.hist = {}; SDG.drafts = {};
 v = run('Bonjour, vous avez des sneakers en cuir blanc ? c\'est combien', { reply: 'Oui,C\'est le S03 سنيكرز جلد بـ 6,500 دج (كان 7,500). واش من مقاس تلبس؟', action: 'none', show_product: 'S03 · سنيكرز جلد', show_color: 'أبيض' });
 check(/6,500 DA/.test(v.reply) && /au lieu de 7,500/.test(v.reply) && /Quelle taille/.test(v.reply) && !/واش|دج|كان/.test(v.reply), 'French reply rebuilt (no Arabic sentence): ' + v.reply);
 LANG = 'ar';
-SDG.hist = {}; SDG.drafts = {}; orders = [];
+SDG.hist = {}; SDG.drafts = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('نحب نطلب تيشورت V01 كحلة مقاس XXL', { reply: 'خويا العزيز، التيشورت راهو نفد. تحب نزيدو نشوفو لون واحد آخر؟', action: 'none', order: { product: 'V01 · تيشورت قطن بازيك', size: 'XXL', color: 'أسود' } });
 check(v.write === 'none' && /نفد/.test(v.reply) && /في مقاس XXL كاين/.test(v.reply) && !/العزيز/.test(v.reply), 'buy intent → code handles sold-out with exact alternatives: ' + v.reply);
-SDG.hist = {}; SDG.drafts = {}; orders = [];
+SDG.hist = {}; SDG.drafts = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('نحب نطلب تيشورت V01 كحلة مقاس XXL', { reply: 'مرحبا بيك خويا، تيشورت V01 نفد، تحب نقترح عليك لون واحد آخر؟', action: 'none', order: { product: '', size: '', color: '' } });
 check(v.write === 'none' && /XXL أسود نفد/.test(v.reply) && /في مقاس XXL كاين/.test(v.reply), 'buy intent with empty order → product/size/colour from text: ' + v.reply);
 SDG.drafts = {}; SDG.hist = {};
@@ -167,7 +168,7 @@ v = run('طولي 1.80 ووزني 80 كيلو واش من مقاس ناخذ في
 check(v.write === 'none' && /مقاس L يجيك/.test(v.reply), 'size advice question is not a buy order: ' + v.reply);
 
 // ===== محادثة حقيقية (طاهر): 40 بالكلام، "البوني"، والمساعد يبدّل 40 → 41 =====
-SDG.drafts = {}; SDG.hist = {}; orders = []; LANG = 'ar';
+SDG.drafts = {}; SDG.hist = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {}; LANG = 'ar';
 const O = (x) => ({ product: 'S03 · سنيكرز جلد', qty: 1, wilaya: 'الجزائر', delivery_type: 'home', name: 'طاهر', commune: 'بئر خادم', address: 'بئر خادم', ...x });
 v = run('🎤 (رسالة صوتية من الزبون): صحاية بعثلي الكولار البوني الاسم نتاعي طاهر من ولاية الجزائر على الحي الخادم', { action: 'draft_order', reply: '', order: O({ size: '', color: 'بني' }) });
 check(/مقاس/.test(v.reply) && !/لون/.test(v.reply), 'البوني = بني, asks size only: ' + v.reply);
@@ -181,7 +182,7 @@ v = run('quarante-deux', { reply: 'ok', action: 'none' });
 check(SDG.hist.P1.x.slice(-1)[0] === '42', 'French number words: ' + SDG.hist.P1.x.slice(-1)[0]);
 
 // ===== التأكيد بعد الملخص: الكود يفهم "ناكد/نعم/صاي/ouais..." حتى إذا المساعد ما فهمش =====
-const mkPending = () => { SDG.drafts = {}; SDG.hist = {}; orders = []; LANG = 'ar';
+const mkPending = () => { SDG.drafts = {}; SDG.hist = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {}; LANG = 'ar';
   return run('S03 أبيض 42 للدار في وهران، محمد بن علي 0555123456 بلدية بئر الجير حي النور 12', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home', name: 'محمد بن علي', phone: '0555123456', commune: 'بئر الجير', address: 'حي النور 12' } }); };
 for (const [txt, ai, want] of [
   ['ناكد', { action: 'none', reply: 'واش تحب نزيدك؟' }, true],
@@ -201,7 +202,42 @@ for (const [txt, ai, want] of [
   check(ok1, `confirm "${txt}" → ${v.action} ${v.reply.slice(0, 60)}`);
 }
 // صياغة: كلمات فصحى/غريبة تتبدّل
-SDG.hist = {}; SDG.drafts = {}; orders = [];
+SDG.hist = {}; SDG.drafts = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('S03 بني 40', { action: 'none', reply: 'هل تريد مقاس آخر؟ S03 بني مقاس 40 خلاص كلياً من السلعة. واش يساعدك؟' });
 check(!/هل|تريد|خلاص كلياً|يساعدك/.test(v.reply) && /نفد/.test(v.reply) && /يناسبك/.test(v.reply), 'Darja wording: ' + v.reply);
+
+// ===== محادثة حقيقية (9 ديسمبر): سؤال وسط الطلبية، تكرار نفس السؤال، "لدار" تضيع =====
+SDG.hist = {}; SDG.drafts = {}; SDG.lastq = {}; orders = []; SDG.profiles = {}; SDG.handoffs = {}; LANG = 'ar';
+const say = (t, ai) => { const r = run(t, ai); SDG.lastq.P1 = { q: r.reply, t: Date.now() }; return r; };
+const S02 = { product: 'S02 · صباط سكيت كلاسيك', size: '40', color: 'أسود' };
+say('خويا خصني صباط رياضي مقياس 40 للون اسود', { action: 'none', reply: 'كاين S02 صباط سكيت كلاسيك بـ 4,800 دج. واش قلت؟' });
+v = say('عجبني هذا', { action: 'draft_order', order: S02 });
+check(/ولاية/.test(v.reply), 'asks wilaya: ' + v.reply);
+v = say('وهران usto', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو' } });
+check(/للمكتب/.test(v.reply) && /للدار/.test(v.reply), 'asks office/home: ' + v.reply);
+v = say('ايسطو', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو' } });
+check(/^باش نكملو الطلبية/.test(v.reply), 'same question not repeated like a robot: ' + v.reply);
+v = say('لا لمكتب', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', delivery_type: 'office' } });
+check(/الاسم/.test(v.reply), 'office → asks name: ' + v.reply);
+v = say('واش من مكتب', { action: 'draft_order', reply: 'نبعثوها لمكتب شركة التوصيل في الأسطو، الموزع يعيطلك قبل.', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', delivery_type: 'office' } });
+check(/مكتب شركة التوصيل/.test(v.reply) && /الاسم/.test(v.reply), 'answers the question then asks name: ' + v.reply);
+v = say('لدار', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', delivery_type: 'office' } });
+check(/الاسم/.test(v.reply) && SDG.drafts.P1.o.dtype === 'home', 'switch to home kept: ' + v.reply);
+v = say('اسم قتلك حمداوي اللقب هواوي رقم 0567983456', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', delivery_type: 'office', name: 'حمداوي هواوي', phone: '0567983456' } });
+check(v.write === 'none' && /العنوان/.test(v.reply), 'home → asks address (not office summary): ' + v.reply);
+v = say('حي 500 مسكن', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', delivery_type: 'office', name: 'حمداوي هواوي', phone: '0567983456', address: 'حي 500 مسكن' } });
+check(v.write === 'order' && v.row['نوع_التوصيل'] === 'دار' && v.row['سعر_التوصيل'] === 750 && /للدار/.test(v.reply), 'summary home 750: ' + JSON.stringify(v.row || v.reply));
+check(v.state && v.state.profile && v.state.profile.phone === '0567983456', 'state returned for Postgres');
+// التحويل للمسؤول: مرة وحدة برك في 30 دقيقة
+SDG.handoffs = {};
+v = run('كيسموه المسؤول تاعك', { action: 'handoff', reason: 'يسقسي على اسم المسؤول', reply: '' });
+check(v.write === 'handoff', 'first handoff written');
+v = run('ما اسمه', { action: 'handoff', reason: 'اسم المسؤول', reply: 'راني وصلتلو كل كلامك ودرك يتواصل معاك.' });
+check(v.write === 'none' && !v.notify && /على بالو/.test(v.reply), 'second handoff not spammed: ' + v.reply);
+// بعد الإلغاء: المعلومات تبقى (ما يعاودش يسقسي على الولاية)
+SDG.drafts = {}; SDG.profiles = {}; orders = [];
+run('نحب S02 40 أسود وهران', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', name: 'حمداوي هواوي', phone: '0567983456' } });
+run('نأنيلي كوموند', { action: 'cancel_order' });
+v = run('أكدولي الطلبية', { action: 'draft_order', order: S02 });
+check(!/ولاية/.test(v.reply) && /للمكتب/.test(v.reply), 'after cancel keeps wilaya: ' + v.reply);
 console.log(`\n${ok} ✅  ${bad} ❌`);

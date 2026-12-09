@@ -163,6 +163,10 @@ if (action === 'none' && !ctx.pending && CONFIRM_CLAIM.test(reply) && !ctx.my_or
   reply = L('باش نسجّل الطلبية لازم نكملو المعلومات: واش من منتج تحب؟', 'Pour enregistrer la commande il me manque des infos : quel produit voulez-vous ?');
 }
 const out = { psid: ctx.psid, action, write: 'none', reply, image_url: '', notify: '' };
+// حالة الزبون (الطلبية الجزئية، آخر كلامو، آخر تحويل للمسؤول، معلوماتو) ترجع مع الرد وتتحفظ في Postgres
+const HANDOFFS = SD.handoffs || (SD.handoffs = {});
+const PROFILES = SD.profiles || (SD.profiles = {});
+function OUT() { return [{ json: { ...out, state: { draft: drafts[ctx.psid] || null, hist: H, handoff_t: HANDOFFS[ctx.psid] || 0, profile: PROFILES[ctx.psid] || null } } }]; }
 
 // صورة المنتج: إذا المساعد طلب نبعثو صورة منتج موجود في الجدول
 const shown = str(ai.show_product) ? findProduct(ctx.products, ai.show_product) : null;
@@ -201,11 +205,22 @@ if (FR) {
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
 const prev = ctx.pending || saved;
-const known = ctx.last || {};
+const known = ctx.last || PROFILES[ctx.psid] || {};
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
 let HINT = ''; // المجموع إذا الزبون سقسى عليه
-function ask(text) { if (HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) text = HINT + '\n' + text; out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return [{ json: out }]; }
+// الزبون سقسى سؤال وسط الطلبية (واش من شركة؟ وين المكتب؟): نجاوبو قبل، ومن بعد نعاودو نسقسيو على الناقص
+const QUESTION = /[؟?]|(^|[^\p{L}])(واش|وين|شكون|كيفاش|علاه|علاش|وقتاش|قداش|شحال|كاش|ياخي|quel|quelle|où|comment|pourquoi|combien|qui)(?![\p{L}])/iu;
+const asked = QUESTION.test(userT.replace(/^🎤\s*\([^)]*\):\s*/u, ''));
+const lastBot = str(((SD.lastq || {})[ctx.psid] || {}).q);
+function ask(text) {
+  if (HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) text = HINT + '\n' + text;
+  const aiAns = str(reply).replace(/\s+/g, ' ');
+  // (ما ناخذوش جواب المساعد إذا فيه سعر ولا مجموع: الأسعار يحسبها الكود برك)
+  if (asked && aiAns && !CONFIRM_CLAIM.test(aiAns) && !/\d\s*(دج|da|dinar|دينار)/i.test(aiAns) && !(HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) && normAr(aiAns) !== normAr(text) && !normAr(aiAns).includes(normAr(text).slice(0, 25))) text = aiAns + '\n' + text;
+  else if (normAr(text) === normAr(lastBot)) text = L('باش نكملو الطلبية: ', 'Pour finaliser la commande : ') + text;
+  out.action = 'none'; out.write = 'none'; out.reply = text; out.notify = ''; return OUT();
+}
 const DT = (dt) => (dt === 'office' ? L('للمكتب', 'au bureau') : L('للدار', 'à domicile'));
 const DTIME0 = ctx.store.delivery_time || L('24 حتى 72 ساعة', '24 à 72h');
 const DTIME = FR ? DTIME0.replace(/\s*(حتى|إلى|الى)\s*/g, ' à ').replace(/\s*(ساعة|ساعات|سا)/g, 'h').replace(/أيام|ايام|يوم/g, 'jours').replace(/\s+/g, ' ').trim() : DTIME0;
@@ -291,6 +306,7 @@ if (action === 'draft_order') {
 
   const sub = product.price * qty; const total = sub + dprice;
   const id = prev.id || ('D' + Date.now().toString(36).toUpperCase().slice(-6));
+  PROFILES[ctx.psid] = { name, phone, wilaya: w.wilaya, commune };
   delete drafts[ctx.psid];
   out.write = 'order';
   out.row = {
@@ -305,7 +321,7 @@ if (action === 'draft_order') {
   out.reply = FR
     ? `📋 Votre commande :\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} livraison (${DT(dt)}, ${w.wilaya}) = ${fmtDA(total)} DA\n👤 ${name} · ${phone}\n📍 ${addr}\n💵 Paiement à la livraison\nOn confirme la commande ?`
     : `📋 طلبيتك:\n${item}${qty > 1 ? ` × ${qty}` : ''}\n${fmtDA(sub)} + ${fmtDA(dprice)} توصيل (${DT(dt)}، ${w.wilaya}) = ${fmtDA(total)} دج\n👤 ${name} · ${phone}\n📍 ${addr}\n💵 ${ctx.store.payment || 'الدفع عند الاستلام'}\nنأكدو الطلبية؟`;
-  return [{ json: out }];
+  return OUT();
 }
 
 if (action === 'confirm_order') {
@@ -321,12 +337,15 @@ if (action === 'confirm_order') {
   out.reply = L(`✅ تم تأكيد الطلبية رقم ${p.id}\nتوصلك في ${DTIME}. يعطيك الصحة 🙏`, `✅ Commande ${p.id} confirmée\nLivraison sous ${DTIME}. Merci 🙏`);
   const item = [p.product, p.size && `مقاس ${p.size}`, p.color].filter(Boolean).join(' · ');
   out.notify = `🛒 طلبية جديدة مؤكدة ${p.id}\n${item}${Number(p.qty) > 1 ? ` × ${p.qty}` : ''}\n💰 ${p.total} دج\n👤 ${p.name} · ${p.phone}\n📍 ${p.wilaya}، ${p.commune}${p.address ? '، ' + p.address : ''} (${p.dtype})${FR ? '\n🇫🇷 الزبون يهدر بالفرنسية' : ''}`;
-  return [{ json: out }];
+  return OUT();
 }
 
 if (action === 'cancel_order') {
   const p = ctx.pending || [...ctx.my_orders].reverse().find((x) => x.status === ST.confirmed);
-  if (!p && saved.product) { delete drafts[ctx.psid]; return ask(L('تم، بطّلنا الطلبية 👍 إذا حبيت حاجة أخرى راني هنا.', 'C\'est annulé 👍 Je reste à votre disposition.')); }
+  if (!p && saved.product) {
+    const k = {}; ['name', 'phone', 'wilaya', 'commune'].forEach((f) => { if (str(saved[f])) k[f] = str(saved[f]); });
+    if (Object.keys(k).length) PROFILES[ctx.psid] = { ...(PROFILES[ctx.psid] || {}), ...k };
+    delete drafts[ctx.psid]; return ask(L('تم، بطّلنا الطلبية 👍 إذا حبيت حاجة أخرى راني هنا.', 'C\'est annulé 👍 Je reste à votre disposition.')); }
   if (!p) return ask(L('ما لقيتش طلبية باش نلغيها.', 'Je ne trouve aucune commande à annuler.'));
   delete drafts[ctx.psid];
   out.action = 'cancel_order';
@@ -334,10 +353,17 @@ if (action === 'cancel_order') {
   out.row = { [COL.id]: p.id, [COL.status]: ST.cancelled, [COL.notes]: `ألغاها الزبون ${stamp}` };
   if (p.status === ST.confirmed) out.notify = `❌ الزبون ألغى الطلبية المؤكدة ${p.id} (${p.product}، ${p.name} · ${p.phone})`;
   out.reply = L(`تم إلغاء الطلبية ${p.id}. إذا حبيت حاجة أخرى راني هنا 🙏`, `Commande ${p.id} annulée. Je reste à votre disposition 🙏`);
-  return [{ json: out }];
+  return OUT();
 }
 
+if (action === 'handoff' && Date.now() - (HANDOFFS[ctx.psid] || 0) < 30 * 60e3) {
+  // راهو ديجا محوّل للمسؤول: ما نعاودوش نكتبو ونبعثو إشعار في كل رسالة
+  out.action = 'none';
+  if (!out.reply || /وص[ّ]?لت|وصلتلو|درك يتواصل/.test(out.reply)) out.reply = L('المسؤول راهو على بالو، يتواصل معاك إن شاء الله 🙏 كاش حاجة أخرى نعاونك فيها؟', 'Le responsable est déjà au courant, il vous contactera 🙏 Autre chose ?');
+  return OUT();
+}
 if (action === 'handoff') {
+  HANDOFFS[ctx.psid] = Date.now();
   out.write = 'handoff';
   out.row = {
     'التاريخ': stamp, 'القناة': CHANNEL, 'معرف_المحادثة': ctx.psid, 'الاسم': known.name || '', 'الهاتف': known.phone || '',
@@ -345,8 +371,8 @@ if (action === 'handoff') {
   };
   if (!out.reply) out.reply = L('وصّلت طلبك للمسؤول، يتواصل معاك في أقرب وقت إن شاء الله 🙏', 'J\'ai transmis votre demande au responsable, il vous contactera rapidement 🙏');
   out.notify = `🙋 زبون يحب يهدر معاك\nالسبب: ${out.row['السبب']}\nرسالتو: ${ctx.user_text.slice(0, 300)}${known.phone ? `\n📞 ${known.name || ''} ${known.phone}` : ''}`;
-  return [{ json: out }];
+  return OUT();
 }
 
 if (!out.reply) out.reply = BUSY;
-return [{ json: out }];
+return OUT();

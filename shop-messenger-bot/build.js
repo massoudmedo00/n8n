@@ -5,7 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 const src = (f) => fs.readFileSync(path.join(__dirname, 'src', f), 'utf8');
 const LIB = src('lib.js');
-const withLib = (f) => LIB + '\n// ===== منطق العقدة =====\n' + src(f);
+const SHIM = src('state_shim.js');
+const withLib = (f) => SHIM + LIB + '\n// ===== منطق العقدة =====\n' + src(f);
 const id = () => crypto.randomUUID();
 
 const CFG = "$('⚙️ الإعدادات').first().json";
@@ -69,6 +70,46 @@ add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [-
 });
 
 add('رسالة واحدة', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, [0, 300], { inputSource: 'passthrough' });
+// ===== دور الزبون (Postgres): رسائل نفس الزبون تتعالج وحدة بعد وحدة، والحالة محفوظة في القاعدة =====
+// كي يكون الزبون راهو يتعالج، الرسالة تتحط في الصندوق وهذا التنفيذ يحبس؛ التنفيذ اللي راهو يخدم يكمل بيها من بعد
+const DB_SQL = src('bot_db.sql');
+add('📥 دور الزبون', 'n8n-nodes-base.postgres', 2.6, [0, 100], {
+  operation: 'executeQuery',
+  query: "SELECT x.*, t.state FROM bot_take($1::text, NULLIF($2, '')::jsonb) t, jsonb_to_record(t.msg) AS x(psid text, page_id text, mid text, text text, att_type text, att_url text, mids jsonb, batch int)",
+  options: { queryReplacement: "={{ ((m) => [ String(m.psid || ''), m.next_job ? '' : JSON.stringify({ psid: m.psid, page_id: m.page_id || '', mid: m.mid || '', text: m.text || '', att_type: m.att_type || '', att_url: m.att_url || '', target_wf: m.target_wf || '' }) ])($('رسالة واحدة').first().json) }}" },
+}, { credentials: PG_CRED, onError: 'continueErrorOutput' });
+add('📥 دوري؟', 'n8n-nodes-base.if', 2.2, [220, 100], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.psid }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🛠️ أول مرة؟', 'n8n-nodes-base.if', 2.2, [220, -60], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $runIndex < 1 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🛠️ تجهيز قاعدة البوت', 'n8n-nodes-base.postgres', 2.6, [440, -160], { operation: 'executeQuery', query: DB_SQL, options: {} }, { credentials: PG_CRED });
+add('📥 بلا قفل', 'n8n-nodes-base.code', 2, [440, 40], {
+  jsCode: "// القاعدة ما خدمتش: نعالجو الرسالة عادي (بلا قفل) باش الزبون ما يبقاش بلا رد\nconst m = $('رسالة واحدة').first().json;\nif (m.next_job || m.target_wf) return [];\nreturn [{ json: { ...m, state: {}, nolock: true } }];",
+});
+add('💾 حالة الزبون', 'n8n-nodes-base.code', 2, [4860, 620], { jsCode: src('save_state.js') });
+add('🔓 نهاية الدور', 'n8n-nodes-base.postgres', 2.6, [5080, 620], {
+  operation: 'executeQuery', query: 'SELECT more FROM bot_done($1::text, $2::jsonb)',
+  options: { queryReplacement: '={{ [ $json.psid, $json.state ] }}' },
+}, { credentials: PG_CRED, onError: 'continueRegularOutput' });
+add('➡️ رسائل أخرى؟', 'n8n-nodes-base.if', 2.2, [5300, 620], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.more === true }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('➡️ الرسالة الجاية', 'n8n-nodes-base.code', 2, [5520, 540], {
+  jsCode: "// الزبون بعث رسائل وحنا نخدمو: نبداو تنفيذ جديد ياخذهم\nreturn [{ json: { next_job: true, psid: $('💾 حالة الزبون').first().json.psid } }];",
+});
+add('➡️ نكملو', 'n8n-nodes-base.executeWorkflow', 1.2, [5740, 540], {
+  source: 'database', workflowId: { __rl: true, value: '={{ $workflow.id }}', mode: 'id' },
+  workflowInputs: { mappingMode: 'defineBelow', value: {}, matchingColumns: [], schema: [], attemptToConvertTypes: false, convertFieldsToString: true },
+  mode: 'once', options: { waitForSubWorkflow: false },
+});
 add('⚙️ الإعدادات', 'n8n-nodes-base.set', 3.4, [220, 300], {
   mode: 'manual', includeOtherFields: true, options: {},
   assignments: { assignments: [
@@ -81,7 +122,7 @@ add('⌨️ جاري الكتابة', 'n8n-nodes-base.facebookGraphApi', 1, [440
   graphSend(`{ ${recipient(CFG + '.psid')}, sender_action: 'typing_on' }`), fb({ onError: 'continueRegularOutput' }));
 
 // ===== الصوت والصور: نفرّغ الصوت ونوصف الصورة بـ Gemini قبل ما يقراهم المساعد =====
-add('3. نوع المحتوى', 'n8n-nodes-base.code', 2, [440, 620], { jsCode: [
+add('3. نوع المحتوى', 'n8n-nodes-base.code', 2, [440, 620], { jsCode: SHIM + [
   '// 3. نوع المحتوى: نص، صوت، صورة، ملصق، ولا ملف آخر',
   `const m = ${CFG};`,
   '// صفحة المحل مربوطة بزوج تطبيقات في ميطا → نفس الرسالة تجي مرتين (من ويبهوك المحل ومن ووركفلو العيادة).',
@@ -140,7 +181,7 @@ add('الصورة فشلت؟', 'n8n-nodes-base.if', 2.2, [1430, 1060], failed())
 add('Gemini احتياطي: الصورة', 'n8n-nodes-base.httpRequest', 4.2, [1430, 900],
   gemini('⬇️ تحميل الصورة', 'image/jpeg', IMAGE_PROMPT, 300, 'gemini-3.1-flash-lite', "$('🔢 الصورة base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🖼️ قراءة الصورة', 'n8n-nodes-base.set', 3.4, [1540, 960], geminiOut());
-add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: src('msg_text.js') });
+add('4. نص الرسالة', 'n8n-nodes-base.code', 2, [1760, 620], { jsCode: SHIM + src('msg_text.js') });
 const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة المنتجات', 'Products'], ['قراءة أسعار التوصيل', 'Delivery'], ['قراءة الطلبيات', 'Orders']];
 reads.forEach(([n, t], i) => add(n, 'n8n-nodes-base.googleSheets', 4.5, [1980 + i * 220, 620], sheetsRead(t),
   // alwaysOutputData غير للطلبيات (جدول ممكن يكون فارغ). مع الخطأ يخرج الفرعين → السياق يوقف (انظر context.js)
@@ -202,7 +243,7 @@ function quotaRetry(writeNode, label, refeedCode, [x, y]) {
 }
 quotaRetry('8أ. حفظ الطلبية', 'طلبية', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 160]);
 quotaRetry('8ب. تسجيل طلب التواصل', 'تواصل', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 520]);
-add('9. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [2880, 300], { jsCode: src('send_prep.js') });
+add('9. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [2880, 300], { jsCode: SHIM + src('send_prep.js') });
 add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
   fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: 'continueRegularOutput' }));
@@ -269,7 +310,17 @@ const connections = {
   'Webhook: رسائل مسنجر (POST)': { main: m('1. فرز الرسائل') },
   '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('🔊 مهمة صوت؟') },
-  '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '⚙️ الإعدادات') },
+  '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '📥 دور الزبون') },
+  '📥 دور الزبون': { main: m('📥 دوري؟', '🛠️ أول مرة؟') },
+  '📥 دوري؟': { main: m('⚙️ الإعدادات') },
+  '🛠️ أول مرة؟': { main: m('🛠️ تجهيز قاعدة البوت', '📥 بلا قفل') },
+  '🛠️ تجهيز قاعدة البوت': { main: m('📥 دور الزبون') },
+  '📥 بلا قفل': { main: m('⚙️ الإعدادات') },
+  'رد: عطل تقني': { main: m('💾 حالة الزبون') },
+  '💾 حالة الزبون': { main: m('🔓 نهاية الدور') },
+  '🔓 نهاية الدور': { main: m('➡️ رسائل أخرى؟') },
+  '➡️ رسائل أخرى؟': { main: m('➡️ الرسالة الجاية') },
+  '➡️ الرسالة الجاية': { main: m('➡️ نكملو') },
   '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },
   '⌨️ جاري الكتابة': { main: m('3. نوع المحتوى') },
   '3. نوع المحتوى': { main: m('صوت أم صورة؟') },
@@ -304,8 +355,9 @@ const connections = {
   '10. إرسال الرد': { main: m('صورة المنتج؟') },
   'صورة المنتج؟': { main: m('11. إرسال صورة المنتج', 'رد صوتي؟') },
   '11. إرسال صورة المنتج': { main: m('رد صوتي؟') },
-  'رد صوتي؟': { main: m('🔊 مهمة الصوت') },
+  'رد صوتي؟': { main: m('🔊 مهمة الصوت', '💾 حالة الزبون') },
   '🔊 مهمة الصوت': { main: m('🔊 صوت في الخلفية') },
+  '🔊 صوت في الخلفية': { main: m('💾 حالة الزبون') },
   '🔊 تحويل الرد لصوت': { main: m('🔊 ملف الصوت') },
   '🔊 ملف الصوت': { main: m('🔊 WAV') },
   '🔊 WAV': { main: m('🔊 إرسال الصوت') },
