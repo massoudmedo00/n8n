@@ -179,4 +179,29 @@ v = run('الأبيض', { action: 'draft_order', reply: '', order: O({ size: '',
 check(/الهاتف|رقم/.test(v.reply) && !/واش من مقاس/.test(v.reply), 'keeps 40 from before, white ok → asks phone: ' + v.reply);
 v = run('quarante-deux', { reply: 'ok', action: 'none' });
 check(SDG.hist.P1.x.slice(-1)[0] === '42', 'French number words: ' + SDG.hist.P1.x.slice(-1)[0]);
+
+// ===== التأكيد بعد الملخص: الكود يفهم "ناكد/نعم/صاي/ouais..." حتى إذا المساعد ما فهمش =====
+const mkPending = () => { SDG.drafts = {}; SDG.hist = {}; orders = []; LANG = 'ar';
+  return run('S03 أبيض 42 للدار في وهران، محمد بن علي 0555123456 بلدية بئر الجير حي النور 12', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home', name: 'محمد بن علي', phone: '0555123456', commune: 'بئر الجير', address: 'حي النور 12' } }); };
+for (const [txt, ai, want] of [
+  ['ناكد', { action: 'none', reply: 'واش تحب نزيدك؟' }, true],
+  ['نعم', { action: 'none', reply: 'مليح' }, true],
+  ['🎤 (رسالة صوتية من الزبون): واه ناكدها خويا', { action: 'none', reply: '' }, true],
+  ['صاي أكدها', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض' } }, true],
+  ["ouais c'est bon", { action: 'none', reply: 'ok' }, true],
+  ['ماشي مشكل', { action: 'none', reply: '' }, true],
+  ['لا استنى', { action: 'confirm_order', reply: 'تم تأكيد الطلبية' }, false],
+  ['لا بدلها لـ 43', { action: 'draft_order', order: { size: '43' } }, false],
+  ['نعم بصح بدّل المقاس 43', { action: 'draft_order', order: { size: '43' } }, false],
+  ['ألغيها', { action: 'cancel_order' }, false],
+]) {
+  mkPending();
+  v = run(txt, ai);
+  const ok1 = want ? (v.action === 'confirm_order' && v.row && v.row['الحالة'] === 'مؤكدة' && /🛒/.test(v.notify)) : v.action !== 'confirm_order';
+  check(ok1, `confirm "${txt}" → ${v.action} ${v.reply.slice(0, 60)}`);
+}
+// صياغة: كلمات فصحى/غريبة تتبدّل
+SDG.hist = {}; SDG.drafts = {}; orders = [];
+v = run('S03 بني 40', { action: 'none', reply: 'هل تريد مقاس آخر؟ S03 بني مقاس 40 خلاص كلياً من السلعة. واش يساعدك؟' });
+check(!/هل|تريد|خلاص كلياً|يساعدك/.test(v.reply) && /نفد/.test(v.reply) && /يناسبك/.test(v.reply), 'Darja wording: ' + v.reply);
 console.log(`\n${ok} ✅  ${bad} ❌`);

@@ -21,6 +21,11 @@ const spoken = String(text || '')
   .replace(/\bDA\b/g, 'dinars').replace(/دج/g, 'دينار')
   .replace(/\n+/g, '. ').replace(/:\s*\./g, ':').replace(/\s+/g, ' ').trim().slice(0, 600);
 const voice = msg.kind === 'audio' && spoken.length > 0;
+// نحفظو آخر رسالة بعثناها: تفريغ الفوكال الجاي يستعملها باش يفهم على واش راهو الزبون يجاوب
+let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {}; }
+const LQ = SD.lastq || (SD.lastq = {});
+for (const k of Object.keys(LQ)) if (Date.now() - (LQ[k].t || 0) > 864e5) delete LQ[k];
+if (v.psid && text) LQ[v.psid] = { t: Date.now(), q: String(text).slice(-300) };
 const tts_text = (FR ? 'Say in natural, warm French: ' : 'Say in a natural, warm Algerian Arabic (Darja) accent: ') + spoken;
 return [{ json: {
   voice, tts_text,

@@ -35,7 +35,8 @@ const said = m.kind === 'audio' ? (geminiText('🎤 تفريغ الصوت') || '
 let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {}; }
 const LG = SD.langs || (SD.langs = {});
 for (const k of Object.keys(LG)) if (Date.now() - (LG[k].t || 0) > 864e5) delete LG[k];
-const det = detectLang(said);
+// فوكال بالدارجة مخلوط بالفرنسية (taille, couleur…) يبقى دارجة إذا فيه كلام عربي
+const det = m.kind === 'audio' && (said.match(/[\u0600-\u06FF]/g) || []).length >= 6 ? 'ar' : detectLang(said);
 const lang = det || (LG[m.psid] || {}).l || 'ar';
 if (m.psid) LG[m.psid] = { l: lang, t: Date.now() };
 return [{ json: { ...m, user_text: userText.slice(0, 1500), lang } }];

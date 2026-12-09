@@ -93,7 +93,10 @@ add('3. نوع المحتوى', 'n8n-nodes-base.code', 2, [440, 620], { jsCode: 
   "else if (m.att_type === 'image' && m.att_url) kind = 'image';",
   "else if (m.att_type === 'sticker') kind = 'sticker';",
   "else if (m.att_type || !m.text) kind = 'other';",
-  'return [{ json: { ...m, kind } }];',
+  '// آخر رسالة بعثها البوت لهذا الزبون: تعاون تفريغ الفوكال يفهم على واش راهو يجاوب',
+  "let LQ = {}; try { LQ = $getWorkflowStaticData('global').lastq || {}; } catch (e) { LQ = {}; }",
+  "const last_q = String((LQ[m.psid] || {}).q || '').replace(/[\\n\\r'\\\\]+/g, ' ').slice(-200);",
+  'return [{ json: { ...m, kind, last_q } }];',
 ].join('\n') });
 add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
   rules: { values: [switchRule('صوت', 'kind', ['audio']), switchRule('صورة', 'kind', ['image'])] },
@@ -114,18 +117,18 @@ const geminiOut = () => ({ assignments: { assignments: [
 const SOFT = { onError: 'continueRegularOutput' };
 add('⬇️ تحميل الصوت', 'n8n-nodes-base.httpRequest', 4.2, [880, 760], download, SOFT);
 add('🔢 الصوت base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 760], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
+const AUDIO_PROMPT = "أنت تفرّغ رسائل صوتية (فوكال) لزبائن جزائريين يشريو صبابط وملابس رجالية من متجر على مسنجر. الكلام دارجة جزائرية وبزاف المرات مخلوط بالفرنسية. القواعد: 1) اكتب واش قال الزبون بالضبط كيما نطقو، بلا ترجمة بلا شرح بلا تصحيح وبلا ما تزيد حتى كلمة. 2) الدارجة اكتبها بالحروف العربية، والكلمات الفرنسية اكتبها بالحروف اللاتينية كيما تتنطق (taille, pointure, couleur, marron, noir, blanc, livraison, bureau, domicile, cest bon, daccord, ouais, confirmer, commande, prix). 3) الأرقام اكتبها بالأرقام: المقاسات (ربعين=40، واحد و ربعين=41، زوج و ربعين=42، quarante-trois=43)، ورقم الهاتف 10 أرقام ملصقين (0555123456). 4) كلمات تتكرر في هذي الرسائل: صباط، سنيكرز، سروال، تيشورت، هودي، جاكيت، مقاس، طاي، لون، بني، قهوي، أبيض، أكحل، الولاية، البلدية، المكتب، الدار، ناكد، أكّدها، واه، إيه، لالا، صاي، صحيت، يعطيك الصحة، بالفوكال، شحال، الطوطال، التوصيل، وأسماء الولايات (الجزائر، وهران، سطيف، باتنة، البليدة...). 5) إذا كلمة ما سمعتهاش مليح اختار الأقرب للسياق تاع شراء صبابط وملابس؛ وإذا ما فهمت والو اكتب [غير واضح]. ' + ($('3. نوع المحتوى').item.json.last_q ? ' للسياق، آخر رسالة بعثها البايع قبل هذا الفوكال: «' + $('3. نوع المحتوى').item.json.last_q + '»' : '') + ' اكتب النص برك.";
 add('Gemini: تفريغ الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1320, 760],
-  gemini('⬇️ تحميل الصوت', 'audio/ogg', 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]', 600),
+  { ...gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 2048, 'gemini-3.5-flash'), options: { timeout: 40000 } },
   { credentials: GEM_CRED, ...SOFT });
 // Gemini 3.5 ساعات يرجع 503 (ضغط) → نعاودو فوراً بجيل آخر (2.5، أقل ضغط) باش الصوت والصورة ما يضيعوش
 const failed = (n) => ({ conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
   conditions: [{ id: id(), leftValue: '={{ !!$json.error || !(($json.candidates || [])[0] || {}).content }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
   combinator: 'and' }, options: {} });
-const AUDIO_PROMPT = 'فرّغ هذه الرسالة الصوتية حرفياً كما نُطقت (غالباً دارجة جزائرية وقد تحتوي كلمات فرنسية). اكتب النص فقط بدون أي شرح. إذا لم يكن فيها كلام واضح اكتب: [غير واضح]';
 const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر صبابط وملابس. صف بالعربية في سطرين: نوع القطعة بالضبط (صباط رياضي/كلاسيك/بوط/صندالة، تيشورت، قميص، سروال جين، جاكيت، هودي، بدلة...)، وإذا كانت لبسة نسائية قولها، اللون، الستيل، وأي رمز منتج (مثل S01) ولا ماركة ولا مقاس ولا سعر مكتوب. إذا كانت لقطة شاشة لمنشور فاكتب أهم ما فيها.';
 add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
 add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
-  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 600, 'gemini-3.1-flash-lite', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
+  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 1200, 'gemini-3.5-flash-lite', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
 add('⬇️ تحميل الصورة', 'n8n-nodes-base.httpRequest', 4.2, [880, 960], download, SOFT);
 add('🔢 الصورة base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 960], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);

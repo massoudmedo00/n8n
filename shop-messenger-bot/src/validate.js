@@ -59,6 +59,12 @@ const DIALECT = [
   // صياغة ثقيلة ولا غالطة → دارجة طبيعية
   [/شاب(ة)? بزاف/g, 'شباب بزاف'], [/نبعثولها لك|نبعثهالك لك/g, 'نبعثوهالك'], [/راك مهتم بيها|راك مهتم بيه|مهتم بيها|مهتم بيه/g, 'عجبك'],
   [/\s*بنجاح/g, ''], [/عزيزي العميل|عزيزتي|حضرتك/g, 'خويا'], [/يرجى|الرجاء/g, 'من فضلك'], [/حنا متجرنا/g, 'متجرنا'], [/خويا العزيز|يا العزيز/g, 'خويا'],
+  // كلمات فصحى ولا غريبة شفناها في محادثات حقيقية → دارجة
+  [/خلاص\s*كلي[اًا]*\s*من\s*السلعة|خلاص\s*من\s*السلعة|كمل\s*من\s*السلعة|نفذ\s*من\s*المخزون|غير متوفر حالياً?/g, 'نفد'],
+  [/واش\s*يساعدك/g, 'واش يناسبك'], [/بكل سرور/g, 'على راسي'], [/لا تتردد/g, 'ما تحشمش'], [/شكرا[ًا]?\s*لك|شكرا[ًا]?\s*على\s*ثقتك/g, 'يعطيك الصحة'],
+  [/نعتذر|عذر[اً]+|آسف(ين)?/g, 'سمحلي'], [/(^|[\s،.!؟])هل\s+/g, '$1'], [/سوف\s+/g, ''], [/تريد/g, 'تحب'], [/بإمكانك|يمكنك/g, 'تقدر'],
+  [new RegExp(`(^|[^${AR}])الآن(?![${AR}])`, 'g'), '$1درك'], [new RegExp(`(^|[^${AR}])فقط(?![${AR}])`, 'g'), '$1برك'], [new RegExp(`(^|[^${AR}])جد[اً]+(?![${AR}])`, 'g'), '$1بزاف'],
+  [new RegExp(`(^|[^${AR}])ماذا(?![${AR}])`, 'g'), '$1واش'], [new RegExp(`(^|[^${AR}])لماذا(?![${AR}])`, 'g'), '$1علاه'], [/نرسل\s*لك|نرسلها\s*لك/g, 'نبعثلك'], [/سنرسل/g, 'نبعثو'],
 ];
 const dz = (t) => DIALECT.reduce((acc, [re, to]) => acc.replace(re, to), t);
 let reply = dz(fixNL(str(ai.reply)).replace(/\*\*/g, '')).replace(/[ \t]+([،,.!؟?])/g, '$1').slice(0, 1900);
@@ -76,7 +82,10 @@ function numWords(t) {
 const userT = numWords(str(ctx.user_text).toLowerCase());
 
 // المساعد يقول "تم التأكيد/الإلغاء" بلا ما يدير الإجراء → نصلّحو حسب حالة الطلبية الحقيقية
-const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|واه|أكد|اكد|أكّد|نأكد|صحيت|صح|أكيد|اكيد|مريقل|oui|ouais|wah|wih|ih|iyeh|ok|okay|d'accord|yes|confirme[rz]?|valide[rz]?)(?![\p{L}])/u;
+const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|إيوه|اه|آه|واه|وه|يه|أكد|اكد|أكّد|اكّد|نأكد|ناكد|نأكدو|ناكدو|نأكّدو|أكدها|اكدها|أكّدها|أكدهالي|اكدهالي|نأكدها|ناكدها|كونفيرمي|كونفرمي|كونفيرماها|صحيت|صح|صحا|صحة|صاي|أكيد|اكيد|مريقل|مليح|خلاص|ماشي مشكل|ok|okay|oki|oui|ouais|ouai|wah|wih|ih|iyeh|eyh|ey|saha|sahit|sayi|say|cbon|c'?est bon|d'?accord|dakor|yes|yep|confirm\w*|valide[rz]?|go)(?![\p{L}])/iu;
+// "لا / ماشي / استنى" = ما يأكدش (بصح "ماشي مشكل" = موافق)
+const NO = /(^|[^\p{L}])(لا|لالا|لالة|لاّ|non|nn|no|nope|ماشي(?!\s*مشكل)|مانيش|ماناش|ما نحبش|منحبش|ما حبيتش|بلاش|حبس|استنى|اصبر|ستنى|attend\w*|pas encore)(?![\p{L}])/iu;
+const CHANGE = /بدل|بدّل|نبدل|غيّر|بدلها|change|modif|زيد|نقّص|نقص|بلاصة|بلاصت|عوض|عوّض/iu;
 const CANCEL_WORD = /ألغي|الغي|لغي|نلغي|بطّل|بطل|annul/u;
 const CONFIRM_CLAIM = /تم\s*(تأكيد|تاكيد)|تأكدت|راهي\s*مؤكدة|confirmée|est confirmé/i;
 const CANCEL_CLAIM = /تم\s*(إلغاء|الغاء)|تلغات|ألغيت|annulée|est annulé/i;
@@ -119,6 +128,19 @@ const TOTALQ = /طوطال|توتال|المجموع|الكل|en tout|total/i;
 const PRICEQ = /شحال|قداه|قداش|سومة|combien|prix/i;
 const oo = ai.order && typeof ai.order === 'object' ? ai.order : {};
 const base = ctx.pending || saved;
+// الملخص 📋 تبعث والزبون قال "نعم/ناكد/واه/صاي/ouais..." → نأكدو من الكود، ما نستناوش المساعد يفهمها
+{
+  const body = userT.replace(/^🎤\s*\([^)]*\):\s*/u, '').trim();
+  const p = ctx.pending;
+  const changed = p && ['size', 'color', 'name', 'commune', 'address'].some((k) => str(oo[k]) && normAr(oo[k]) !== normAr(p[k])) || (p && str(oo.phone) && normPhone(oo.phone) !== normPhone(p.phone));
+  const yes = YES.test(body) && !NO.test(body) && !CANCEL_WORD.test(body) && !CHANGE.test(body) && !/\d{6,}/.test(body.replace(/\s/g, '')) && body.length <= 90;
+  if (p && yes && (action === 'none' || (action === 'draft_order' && !changed))) action = 'confirm_order';
+  // المساعد أكّد بصح الزبون قال "لا/استنى" → ما نأكدوش
+  if (p && action === 'confirm_order' && NO.test(body) && !YES.test(body.replace(NO, ' '))) {
+    action = 'none';
+    if (CONFIRM_CLAIM.test(reply) || !str(reply)) reply = L('ما كاين حتى مشكل، الطلبية مازال ما تأكداتش. واش تحب نبدّلو فيها؟', 'Pas de souci, la commande n\'est pas encore confirmée. Vous voulez changer quelque chose ?');
+  }
+}
 if (action === 'none' && (ctx.pending || saved.product) && ['name', 'phone', 'commune', 'address', 'wilaya', 'delivery_type', 'size', 'color'].some((k) => str(oo[k]) && str(oo[k]) !== str(base[k === 'delivery_type' ? 'dtype' : k]))) action = 'draft_order';
 // الزبون سقسى على المجموع وسط طلبية: الكود يحسبو (ماشي المساعد) ويكمل يسقسي واش ناقص
 if (action === 'none' && !ctx.pending && ((saved.product && (PRICEQ.test(userT) || TOTALQ.test(userT))) || (TOTALQ.test(userT) && findProduct(ctx.products, str(oo.product))))) action = 'draft_order';
