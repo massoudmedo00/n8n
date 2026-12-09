@@ -444,6 +444,12 @@ add('🎓 Gemini: تحليل الأسلوب', 'n8n-nodes-base.httpRequest', 4.2,
   jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${JSON.stringify(TRAIN_PROMPT)} + '\\n\\n' + $json.text }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 8192, responseMimeType: 'application/json' } }) }}`,
   options: { timeout: 90000 },
 }, { credentials: GEM_CRED, retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 });
+// Gemini 3.5 Flash ساعات يكمل الكوطا (429) → نعاودو بـ Flash Lite
+{ const g = nodes.find((n) => n.name === '🎓 Gemini: تحليل الأسلوب');
+  g.onError = 'continueErrorOutput'; g.maxTries = 2;
+  add('🎓 Gemini احتياطي', 'n8n-nodes-base.httpRequest', 4.2, [1980, 1500], { ...g.parameters, url: g.parameters.url.replace('gemini-3.5-flash:', 'gemini-3.5-flash-lite:'),
+    jsonBody: g.parameters.jsonBody.replace('$json.text', "$('🎓 تجهيز المحادثات').first().json.text") },
+  { credentials: GEM_CRED, retryOnFail: true, maxTries: 2, waitBetweenTries: 5000 }); }
 add('🎓 نحفظو الأسلوب', 'n8n-nodes-base.code', 2, [1980, 1300], { jsCode: src('train_save.js') });
 add('🎓 تعلم حاجة؟', 'n8n-nodes-base.if', 2.2, [2200, 1300], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
@@ -503,7 +509,8 @@ Object.assign(connections, {
   '🎓 محادثات الصفحة': { main: m('🎓 تجهيز المحادثات') },
   '🎓 تجهيز المحادثات': { main: m('🎓 كافي؟') },
   '🎓 كافي؟': { main: m('🎓 Gemini: تحليل الأسلوب', '🎓 ما كفاش') },
-  '🎓 Gemini: تحليل الأسلوب': { main: m('🎓 نحفظو الأسلوب') },
+  '🎓 Gemini: تحليل الأسلوب': { main: m('🎓 نحفظو الأسلوب', '🎓 Gemini احتياطي') },
+  '🎓 Gemini احتياطي': { main: m('🎓 نحفظو الأسلوب') },
   '🎓 نحفظو الأسلوب': { main: m('🎓 تعلم حاجة؟') },
   '🎓 تعلم حاجة؟': { main: m('🎓 جدول المعرفة') },
   '🎓 جدول المعرفة': { main: m('🎓 حفظ في القاعدة') },

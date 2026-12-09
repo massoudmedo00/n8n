@@ -269,6 +269,14 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   r = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: g }])[0].json;
   check(r.ok && /مرحبا بيك خويا/.test(r.style) && !/4,?800/.test(r.style) && !/0555/.test(r.style) && /توصلو لوهران/.test(r.style) && r.faq === 2, 'train_save: ' + r.style);
   check(!exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: {} }] }, [{ json: { candidates: [] } }])[0].json.ok, 'train_save: empty');
+  {
+    const bad = '{"style": "يهدر بالدارجة وينادي خويا", "phrases": ["مرحبا بيك خويا", "راني هنا"], "faq": [{"q": "وين المحل؟", "a": "مرحبا بيك تشرفنا"}, "q": "كيفاش نخلص؟", "a": "عند الاستلام"}, "q": "توصلو؟", "a": "نعم للمكتب ولا للدار"}], "avoid": ["الفصحى"]}';
+    const rb = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: { candidates: [{ content: { parts: [{ text: bad }] } }] } }])[0].json;
+    check(rb.ok && rb.faq === 3 && rb.phrases === 2 && /الفصحى/.test(rb.style), 'train_save: broken faq JSON repaired ' + JSON.stringify(rb));
+    const worse = '{"style": "يهدر بالدارجة وينادي خويا ويختم بمرحبا", "phrases": ["مرحبا بيك"], "faq": [{"q": "وين؟", "a": "هنا"} "q": "شحال؟" "a": "من الجدول"}]';
+    const rw = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: { candidates: [{ content: { parts: [{ text: worse }] } }] } }])[0].json;
+    check(rw.ok && rw.phrases === 1 && rw.faq >= 1, 'train_save: field-by-field fallback ' + JSON.stringify(rw));
+  }
   r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX', user_text: 'x' } }] }, [{ json: { style: '- طريقة الهدرة: قصيرة' } }])[0].json;
   check(r.user_text === 'x' && /^CTX\n\n## أسلوب صاحب المتجر/.test(r.context) && /قصيرة/.test(r.context), 'style_merge adds style');
   r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX' } }] }, [{ json: { error: 'relation "bot_kb" does not exist' } }])[0].json;
