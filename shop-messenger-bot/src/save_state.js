@@ -12,7 +12,7 @@ if (v7 && v7.state) {
   if (v7.state.profile) st.profile = v7.state.profile;
 }
 const p9 = get('9. تجهيز الإرسال');
-if (p9 && p9.final_text) st.lastq = String(p9.final_text).slice(-300);
+if (p9 && (p9.full_text || p9.final_text)) st.lastq = String(p9.full_text || p9.final_text).slice(-300);
 st.mids = [...(st.mids || []), ...(take.mids || [take.mid])].filter(Boolean).slice(-40);
 st.t = Date.now();
 return [{ json: { psid: take.psid, state: JSON.stringify(st) } }];

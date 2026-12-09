@@ -73,10 +73,17 @@ add('رسالة واحدة', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, [0, 3
 // ===== دور الزبون (Postgres): رسائل نفس الزبون تتعالج وحدة بعد وحدة، والحالة محفوظة في القاعدة =====
 // كي يكون الزبون راهو يتعالج، الرسالة تتحط في الصندوق وهذا التنفيذ يحبس؛ التنفيذ اللي راهو يخدم يكمل بيها من بعد
 const DB_SQL = src('bot_db.sql');
+const MSG_PARAMS = "={{ ((m) => [ String(m.psid || ''), m.next_job ? '' : JSON.stringify({ psid: m.psid, page_id: m.page_id || '', mid: m.mid || '', text: m.text || '', att_type: m.att_type || '', att_url: m.att_url || '', target_wf: m.target_wf || '' }) ])($('رسالة واحدة').first().json) }}";
+// 1) نحطو الرسالة في الصندوق  2) نستناو 6 ثواني باش الزبون يكمل يكتب  3) ناخذو الدور ونجاوبو على كلش مرة وحدة
+add('📥 استلام الرسالة', 'n8n-nodes-base.postgres', 2.6, [-220, 100], {
+  operation: 'executeQuery', query: "SELECT ok FROM bot_put($1::text, NULLIF($2, '')::jsonb)",
+  options: { queryReplacement: MSG_PARAMS },
+}, { credentials: PG_CRED, onError: 'continueErrorOutput' });
+add('⏳ نستناو يكمل', 'n8n-nodes-base.wait', 1.1, [-220, -60], { amount: "={{ $('رسالة واحدة').first().json.next_job ? 1 : 6 }}", unit: 'seconds' }, { webhookId: id() });
 add('📥 دور الزبون', 'n8n-nodes-base.postgres', 2.6, [0, 100], {
   operation: 'executeQuery',
-  query: "SELECT x.*, t.state FROM bot_take($1::text, NULLIF($2, '')::jsonb) t, jsonb_to_record(t.msg) AS x(psid text, page_id text, mid text, text text, att_type text, att_url text, mids jsonb, batch int)",
-  options: { queryReplacement: "={{ ((m) => [ String(m.psid || ''), m.next_job ? '' : JSON.stringify({ psid: m.psid, page_id: m.page_id || '', mid: m.mid || '', text: m.text || '', att_type: m.att_type || '', att_url: m.att_url || '', target_wf: m.target_wf || '' }) ])($('رسالة واحدة').first().json) }}" },
+  query: "SELECT x.*, t.state FROM bot_take($1::text, NULL, 5) t, jsonb_to_record(t.msg) AS x(psid text, page_id text, mid text, text text, att_type text, att_url text, mids jsonb, batch int)",
+  options: { queryReplacement: "={{ [ String($('رسالة واحدة').first().json.psid || '') ] }}" },
 }, { credentials: PG_CRED, onError: 'continueErrorOutput' });
 add('📥 دوري؟', 'n8n-nodes-base.if', 2.2, [220, 100], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
@@ -207,6 +214,7 @@ add('Postgres Chat Memory', '@n8n/n8n-nodes-langchain.memoryPostgresChat', 1.4, 
   sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, tableName: 'n8n_chat_histories', contextWindowLength: 30,
 }, { credentials: PG_CRED });
 add('7. التحقق من الرد', 'n8n-nodes-base.code', 2, [2000, 300], { jsCode: withLib('validate.js') });
+add('🛡️ حارس الردود', 'n8n-nodes-base.code', 2, [2000, 520], { jsCode: src('guard.js') });
 add('8. نوع الكتابة', 'n8n-nodes-base.switch', 3.2, [2220, 300], {
   rules: { values: [switchRule('طلبية', 'write', ['order']), switchRule('تحويل للمسؤول', 'write', ['handoff'])] },
   options: { fallbackOutput: 'extra', renameFallbackOutput: 'بلا كتابة' },
@@ -248,6 +256,21 @@ add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300]
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
   fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: 'continueRegularOutput' }));
 
+// ===== رسالة ورا رسالة: "راهو يكتب" + مهلة على قد طول الرسالة، ومن بعد الرسالة الجاية =====
+const P9 = "$('9. تجهيز الإرسال').first().json";
+for (const [k, x, label] of [[2, 3320, '10ب'], [3, 3540, '10ج']]) {
+  add(`رسالة ${k}؟`, 'n8n-nodes-base.if', 2.2, [x, 60], {
+    conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+      conditions: [{ id: id(), leftValue: `={{ ${P9}.part${k} }}`, rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+      combinator: 'and' }, options: {},
+  });
+  add(`⌨️ يكتب ${k}`, 'n8n-nodes-base.facebookGraphApi', 1, [x, -100],
+    graphSend(`{ ${recipient(P9 + '.psid')}, sender_action: 'typing_on' }`), fb({ onError: 'continueRegularOutput' }));
+  add(`⏳ مهلة ${k}`, 'n8n-nodes-base.wait', 1.1, [x, -260], { amount: `={{ ${P9}.wait${k} }}`, unit: 'seconds' }, { webhookId: id() });
+  add(`${label}. الرسالة ${k}`, 'n8n-nodes-base.facebookGraphApi', 1, [x, -420],
+    graphSend(`{ ${recipient(P9 + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: ${P9}.part${k} }) }`),
+    fb({ retryOnFail: true, maxTries: 2, waitBetweenTries: 1500, onError: 'continueRegularOutput' }));
+}
 add('صورة المنتج؟', 'n8n-nodes-base.if', 2.2, [3320, 300], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
     conditions: [{ id: id(), leftValue: "={{ $('9. تجهيز الإرسال').first().json.image_url }}", rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
@@ -310,11 +333,14 @@ const connections = {
   'Webhook: رسائل مسنجر (POST)': { main: m('1. فرز الرسائل') },
   '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('🔊 مهمة صوت؟') },
-  '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '📥 دور الزبون') },
+  '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '📥 استلام الرسالة') },
+  '📥 استلام الرسالة': { main: m('⏳ نستناو يكمل', '🛠️ أول مرة؟') },
+  '⏳ نستناو يكمل': { main: m('📥 دور الزبون') },
+  // خطأ هنا يرجع لـ«أول مرة؟» (ماشي مباشرة لـ«بلا قفل»): مسار قصير من المخرج 2 يخلي $('📥 دور الزبون').first() يقرا المخرج الفارغ
   '📥 دور الزبون': { main: m('📥 دوري؟', '🛠️ أول مرة؟') },
   '📥 دوري؟': { main: m('⚙️ الإعدادات') },
   '🛠️ أول مرة؟': { main: m('🛠️ تجهيز قاعدة البوت', '📥 بلا قفل') },
-  '🛠️ تجهيز قاعدة البوت': { main: m('📥 دور الزبون') },
+  '🛠️ تجهيز قاعدة البوت': { main: m('📥 استلام الرسالة') },
   '📥 بلا قفل': { main: m('⚙️ الإعدادات') },
   'رد: عطل تقني': { main: m('💾 حالة الزبون') },
   '💾 حالة الزبون': { main: m('🔓 نهاية الدور') },
@@ -347,12 +373,21 @@ const connections = {
   'Gemini Lite (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'Postgres Chat Memory': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '6. المساعد الذكي': { main: m('7. التحقق من الرد', '7. التحقق من الرد') },
-  '7. التحقق من الرد': { main: m('8. نوع الكتابة') },
+  '7. التحقق من الرد': { main: m('🛡️ حارس الردود') },
+  '🛡️ حارس الردود': { main: m('8. نوع الكتابة') },
   '8. نوع الكتابة': { main: m('سطر الطلبية', 'سطر التحويل', '9. تجهيز الإرسال') },
   'سطر الطلبية': { main: m('8أ. حفظ الطلبية') },
   'سطر التحويل': { main: m('8ب. تسجيل طلب التواصل') },
   '9. تجهيز الإرسال': { main: [[{ node: '10. إرسال الرد', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
-  '10. إرسال الرد': { main: m('صورة المنتج؟') },
+  '10. إرسال الرد': { main: m('رسالة 2؟') },
+  'رسالة 2؟': { main: m('⌨️ يكتب 2', 'صورة المنتج؟') },
+  '⌨️ يكتب 2': { main: m('⏳ مهلة 2') },
+  '⏳ مهلة 2': { main: m('10ب. الرسالة 2') },
+  '10ب. الرسالة 2': { main: m('رسالة 3؟') },
+  'رسالة 3؟': { main: m('⌨️ يكتب 3', 'صورة المنتج؟') },
+  '⌨️ يكتب 3': { main: m('⏳ مهلة 3') },
+  '⏳ مهلة 3': { main: m('10ج. الرسالة 3') },
+  '10ج. الرسالة 3': { main: m('صورة المنتج؟') },
   'صورة المنتج؟': { main: m('11. إرسال صورة المنتج', 'رد صوتي؟') },
   '11. إرسال صورة المنتج': { main: m('رد صوتي؟') },
   'رد صوتي؟': { main: m('🔊 مهمة الصوت', '💾 حالة الزبون') },
@@ -366,7 +401,7 @@ const connections = {
 for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entries(loop)) connections[k] = { main: m(...v) };
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'Postgres Chat Memory',
-  '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
+  '7. التحقق من الرد', '🛡️ حارس الردود', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', 'رسالة 2؟', '⌨️ يكتب 2', '⏳ مهلة 2', '10ب. الرسالة 2', 'رسالة 3؟', '⌨️ يكتب 3', '⏳ مهلة 3', '10ج. الرسالة 3', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
   'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 مهمة الصوت', '🔊 صوت في الخلفية', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];

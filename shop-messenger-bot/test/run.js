@@ -4,6 +4,7 @@ const T = JSON.parse(fs.readFileSync(path.join(__dirname, '../template/sheet_tem
 const LIB = fs.readFileSync(path.join(__dirname, '../src/lib.js'), 'utf8');
 const ctxCode = LIB + fs.readFileSync(path.join(__dirname, '../src/context.js'), 'utf8');
 const valCode = LIB + fs.readFileSync(path.join(__dirname, '../src/validate.js'), 'utf8');
+const guardCode = LIB + fs.readFileSync(path.join(__dirname, '../src/guard.js'), 'utf8');
 const rows = (tab) => { const [h, ...r] = T[tab]; return r.map((x) => ({ json: Object.fromEntries(h.map((k, i) => [k, x[i]])) })); };
 let orders = [];
 let LANG = 'ar'; let FAIL = ''; const SDG = {}; const gsd = () => SDG;
@@ -17,7 +18,8 @@ function run(text, aiOut, rawOut) {
   const c = new Function('$', '$input', ctxCode)($, { all: () => [] });
   if (!c.length) return null;
   nodes['5. تجهيز السياق'] = c;
-  const v = new Function('$', '$input', '$getWorkflowStaticData', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) }, gsd)[0].json;
+  const v0 = new Function('$', '$input', '$getWorkflowStaticData', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) }, gsd)[0].json;
+  const v = new Function('$', '$input', guardCode)($, { first: () => ({ json: v0 }) })[0].json;
   if (v.write === 'order') { const i = orders.findIndex((o) => o['رقم_الطلبية'] === v.row['رقم_الطلبية']); if (i >= 0) Object.assign(orders[i], v.row); else orders.push({ ...v.row }); }
   return v;
 }
@@ -240,4 +242,16 @@ run('نحب S02 40 أسود وهران', { action: 'draft_order', order: { ...S0
 run('نأنيلي كوموند', { action: 'cancel_order' });
 v = run('أكدولي الطلبية', { action: 'draft_order', order: S02 });
 check(!/ولاية/.test(v.reply) && /للمكتب/.test(v.reply), 'after cancel keeps wilaya: ' + v.reply);
+// 🛡️ حارس الردود
+SDG.drafts = {}; orders = [];
+v = run('التوصيل بشحال؟', { reply: 'مرحبا خويا، التوصيل مجاني لكل الولايات! واش من مقاس تلبس؟', action: 'none' });
+check(!/مجاني لكل/.test(v.reply) && /ماشي مجاني/.test(v.reply) && /مقاس/.test(v.reply) && v.guard.includes('free_delivery'), 'guard: free delivery corrected: ' + v.reply);
+v = run('شحال S02؟', { reply: 'S02 صباط سكيت كلاسيك بـ 3,500 دج، يجي مليح.', action: 'none' });
+check(/4,800 دج/.test(v.reply) && !/3,500/.test(v.reply), 'guard: wrong product price fixed: ' + v.reply);
+v = run('عندكم شاشية؟', { reply: 'كاين شاشية صوف بـ 2,100 دج.\nواش من لون؟', action: 'none' });
+check(!/2,100/.test(v.reply) && /لون/.test(v.reply) && v.guard.includes('unknown_price'), 'guard: invented price dropped: ' + v.reply);
+v = run('شحال S02؟', { reply: 'S02 بـ 4,800 دج.', action: 'none' });
+check(v.reply === 'S02 بـ 4,800 دج.' && !v.guard, 'guard: correct price untouched');
+v = run('شحال 2 حبات S02 للمكتب؟', { reply: 'S02: 9,600 + 400 توصيل للمكتب = 10,000 دج.', action: 'none' });
+check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty totals untouched: ' + v.reply);
 console.log(`\n${ok} ✅  ${bad} ❌`);

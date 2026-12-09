@@ -16,7 +16,26 @@ CREATE TABLE IF NOT EXISTS bot_state (
 
 -- نحطو الرسالة في الصندوق، ونحاولو ناخذو الدور. إذا زبون هذا راهو يتعالج: نرجعو والو (التنفيذ الحالي يكمل بيها من بعد)
 -- إذا خذينا الدور: نرجعو أقدم رسالة (والرسائل المكتوبة اللي جات وراها ملصوقين معاها) + حالة الزبون
-CREATE OR REPLACE FUNCTION bot_take(p_psid text, p_msg jsonb)
+-- نحطو الرسالة في الصندوق برك (بلا ما ناخذو الدور): من بعد نستناو شوية باش الزبون يكمل يكتب
+CREATE OR REPLACE FUNCTION bot_put(p_psid text, p_msg jsonb)
+RETURNS TABLE (ok boolean) LANGUAGE plpgsql AS $f$
+#variable_conflict use_column
+DECLARE v_state jsonb;
+BEGIN
+  IF coalesce(p_psid, '') = '' OR p_msg IS NULL OR coalesce(p_msg->>'target_wf', '') <> '' THEN RETURN QUERY SELECT true; RETURN; END IF;
+  INSERT INTO bot_state (psid) VALUES (p_psid) ON CONFLICT (psid) DO NOTHING;
+  SELECT s.state INTO v_state FROM bot_state s WHERE s.psid = p_psid FOR UPDATE;
+  IF coalesce(p_msg->>'mid', '') = '' OR NOT (
+       EXISTS (SELECT 1 FROM bot_inbox i WHERE i.psid = p_psid AND i.msg->>'mid' = p_msg->>'mid')
+       OR coalesce(v_state->'mids', '[]'::jsonb) ? (p_msg->>'mid')) THEN
+    INSERT INTO bot_inbox (psid, msg) VALUES (p_psid, p_msg);
+  END IF;
+  RETURN QUERY SELECT true;
+END $f$;
+
+-- p_quiet: إذا الزبون بعث رسالة في آخر p_quiet ثواني راهو مازال يكتب → ما ناخذوش الدور (التنفيذ تاع رسالتو الأخيرة ياخذها كامل)
+DROP FUNCTION IF EXISTS bot_take(text, jsonb);
+CREATE OR REPLACE FUNCTION bot_take(p_psid text, p_msg jsonb, p_quiet int DEFAULT 0)
 RETURNS TABLE (msg jsonb, state jsonb) LANGUAGE plpgsql AS $f$
 #variable_conflict use_column
 DECLARE
@@ -34,6 +53,7 @@ BEGIN
     INSERT INTO bot_inbox (psid, msg) VALUES (p_psid, p_msg);
   END IF;
   IF v_busy IS NOT NULL AND v_busy > now() THEN RETURN; END IF;
+  IF coalesce(p_quiet, 0) > 0 AND EXISTS (SELECT 1 FROM bot_inbox i WHERE i.psid = p_psid AND i.created_at > clock_timestamp() - make_interval(secs => p_quiet)) THEN RETURN; END IF;
   SELECT * INTO v_first FROM bot_inbox i WHERE i.psid = p_psid ORDER BY i.id LIMIT 1;
   IF NOT FOUND THEN RETURN; END IF;
   UPDATE bot_state s SET busy_until = now() + interval '180 seconds' WHERE s.psid = p_psid;
