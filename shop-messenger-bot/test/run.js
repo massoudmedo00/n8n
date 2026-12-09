@@ -165,4 +165,18 @@ check(v.write === 'none' && /XXL أسود نفد/.test(v.reply) && /في مقا�
 SDG.drafts = {}; SDG.hist = {};
 v = run('طولي 1.80 ووزني 80 كيلو واش من مقاس ناخذ في الهودي', { reply: 'مقاس L يجيك مريح. تحب رمادي ولا أبيض؟', action: 'none', order: { product: 'V05 هودي (سويت)', size: 'L' } });
 check(v.write === 'none' && /مقاس L يجيك/.test(v.reply), 'size advice question is not a buy order: ' + v.reply);
+
+// ===== محادثة حقيقية (طاهر): 40 بالكلام، "البوني"، والمساعد يبدّل 40 → 41 =====
+SDG.drafts = {}; SDG.hist = {}; orders = []; LANG = 'ar';
+const O = (x) => ({ product: 'S03 · سنيكرز جلد', qty: 1, wilaya: 'الجزائر', delivery_type: 'home', name: 'طاهر', commune: 'بئر خادم', address: 'بئر خادم', ...x });
+v = run('🎤 (رسالة صوتية من الزبون): صحاية بعثلي الكولار البوني الاسم نتاعي طاهر من ولاية الجزائر على الحي الخادم', { action: 'draft_order', reply: '', order: O({ size: '', color: 'بني' }) });
+check(/مقاس/.test(v.reply) && !/لون/.test(v.reply), 'البوني = بني, asks size only: ' + v.reply);
+v = run('🎤 (رسالة صوتية من الزبون): ربعي ربعين يا خويا ربعين بزاف لي انا صاي ربعين وشحال قولي شحال توصيل', { action: 'draft_order', reply: '', order: O({ size: '40', color: 'بني' }) });
+check(/40 بني نفد/.test(v.reply) && /أبيض/.test(v.reply) && /41/.test(v.reply) && /7,100/.test(v.reply), 'ربعين = 40 → sold out with both choices + total: ' + v.reply);
+v = run('🎤 (رسالة صوتية من الزبون): يا 40', { action: 'draft_order', reply: '', order: O({ size: '41', color: 'بني' }) });
+check(/40 بني نفد/.test(v.reply) && !/واش من مقاس/.test(v.reply), 'AI said 41 but customer said 40: ' + v.reply);
+v = run('الأبيض', { action: 'draft_order', reply: '', order: O({ size: '', color: 'أبيض' }) });
+check(/الهاتف|رقم/.test(v.reply) && !/واش من مقاس/.test(v.reply), 'keeps 40 from before, white ok → asks phone: ' + v.reply);
+v = run('quarante-deux', { reply: 'ok', action: 'none' });
+check(SDG.hist.P1.x.slice(-1)[0] === '42', 'French number words: ' + SDG.hist.P1.x.slice(-1)[0]);
 console.log(`\n${ok} ✅  ${bad} ❌`);

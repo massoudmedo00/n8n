@@ -63,7 +63,17 @@ const DIALECT = [
 const dz = (t) => DIALECT.reduce((acc, [re, to]) => acc.replace(re, to), t);
 let reply = dz(fixNL(str(ai.reply)).replace(/\*\*/g, '')).replace(/[ \t]+([،,.!؟?])/g, '$1').slice(0, 1900);
 const stamp = `${ctx.now.date} ${ctx.now.time}`;
-const userT = str(ctx.user_text).toLowerCase();
+// الأرقام بالكلام (ربعين، زوج و ربعين، quarante-deux) → أرقام، باش المقاس يتفهم حتى من الفوكال
+const NUM_U = [[/واحد|وحدة|un/, 1], [/زوج|جوج|اثنين|إثنين|deux/, 2], [/تلاتة|ثلاثة|تلاثة|trois/, 3], [/ربعة|اربعة|أربعة|quatre/, 4], [/خمسة|خمسا|cinq/, 5], [/ستة|سته|six/, 6], [/سبعة|سبعا|sept/, 7], [/تمنية|ثمانية|تمانية|huit/, 8], [/تسعة|تسعا|neuf/, 9]];
+const NUM_T = [[/تلاثين|ثلاثين|trente/, 30], [/ربعين|اربعين|أربعين|quarante/, 40]];
+function numWords(t) {
+  const U = NUM_U.map(([r]) => r.source).join('|'); const T = NUM_T.map(([r]) => r.source).join('|');
+  const val = (w, L) => (L.find(([r]) => new RegExp(`^(${r.source})$`).test(w)) || [, 0])[1];
+  return String(t)
+    .replace(new RegExp(`(^|[^\\p{L}])(${U})\\s*(?:و|ou|et|-)?\\s*(${T})(?![\\p{L}])`, 'giu'), (m, a, u, d) => a + (val(d, NUM_T) + val(u, NUM_U)))
+    .replace(new RegExp(`(^|[^\\p{L}])(${T})(?:[- ]et[- ]un|[- ](${U}))?(?![\\p{L}])`, 'giu'), (m, a, d, u) => a + (val(d, NUM_T) + (u ? val(u, NUM_U) : /et.un/.test(m) ? 1 : 0)));
+}
+const userT = numWords(str(ctx.user_text).toLowerCase());
 
 // المساعد يقول "تم التأكيد/الإلغاء" بلا ما يدير الإجراء → نصلّحو حسب حالة الطلبية الحقيقية
 const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|واه|أكد|اكد|أكّد|نأكد|صحيت|صح|أكيد|اكيد|مريقل|oui|ouais|wah|wih|ih|iyeh|ok|okay|d'accord|yes|confirme[rz]?|valide[rz]?)(?![\p{L}])/u;
@@ -84,7 +94,7 @@ const saved = (drafts[ctx.psid] || {}).o || {};
 const HIST = SD.hist || (SD.hist = {});
 for (const k of Object.keys(HIST)) if (Date.now() - (HIST[k].t || 0) > 864e5) delete HIST[k];
 const H = HIST[ctx.psid] || (HIST[ctx.psid] = { t: 0, x: [] });
-if (str(ctx.user_text) && H.x[H.x.length - 1] !== str(ctx.user_text)) H.x.push(str(ctx.user_text).slice(0, 300));
+if (userT && H.x[H.x.length - 1] !== userT) H.x.push(userT.slice(0, 300));
 H.x = H.x.slice(-15); H.t = Date.now();
 const histT = ' ' + H.x.join(' \n ').toLowerCase() + ' ';
 // ما نعاودوش "مرحبا بيك" في كل رسالة: الترحيب مرة وحدة في أول المحادثة
@@ -98,7 +108,7 @@ function saidSize(sz, txt = histT) {
   const alt = SIZE_ALIAS[s] ? '|' + SIZE_ALIAS[s] : '';
   return new RegExp(`(^|[^a-z\\u0600-\\u06FF])(${s.toLowerCase()}${alt})($|[^a-z\\u0600-\\u06FF])`, 'i').test(txt);
 }
-const COLOR_ALIAS = { 'أسود': 'كحل|كحلة|كحلا|k7el|k7al|noir|black', 'أبيض': 'بيض|بيضا|بيضاء|byed|byad|blanc|white', 'بني': 'قهوي|مارون|marron|brun|brown', 'أزرق': 'زرق|زرقا|bleu|blue', 'أزرق داكن': 'زرق غامق|بلو مارين|bleu fonc', 'أزرق فاتح': 'زرق فاتح|bleu clair', 'رمادي': 'gris|grey|gray|رمادية', 'أخضر': 'خضر|خضرا|vert|green', 'أحمر': 'حمر|حمرا|rouge|red', 'بيج': 'beige', 'كحلي': 'marine|navy|بلو مارين', 'زيتي': 'kaki|olive|كاكي', 'عنابي': 'bordeaux|بوردو' };
+const COLOR_ALIAS = { 'أسود': 'كحل|كحلة|كحلا|k7el|k7al|noir|black', 'أبيض': 'بيض|بيضا|بيضاء|byed|byad|blanc|white', 'بني': 'قهوي|مارون|بوني|marron|brun|brown|bonni', 'أزرق': 'زرق|زرقا|bleu|blue', 'أزرق داكن': 'زرق غامق|بلو مارين|bleu fonc', 'أزرق فاتح': 'زرق فاتح|bleu clair', 'رمادي': 'gris|grey|gray|رمادية', 'أخضر': 'خضر|خضرا|vert|green', 'أحمر': 'حمر|حمرا|rouge|red', 'بيج': 'beige', 'كحلي': 'marine|navy|بلو مارين', 'زيتي': 'kaki|olive|كاكي', 'عنابي': 'bordeaux|بوردو' };
 function saidColor(c, txt = histT) {
   const n = normAr(c); if (!n) return false;
   if (normAr(txt).includes(n)) return true;
@@ -183,9 +193,14 @@ if (action === 'draft_order') {
   // المقاس واللون: نقبلوهم غير إذا الزبون قالهم بصح (ولا كانو في الطلبية من قبل)، المساعد ساعات يخترعهم
   const trusted = (v, k, said, list) => !!v && (list.length === 1 || v === str((ctx.pending || {})[k]) || v === str(saved[k]) || said(v));
   const cS = product ? product.sizes.find((x) => normAr(x) === normAr(pick('size'))) : '';
-  const vSize = cS && trusted(cS, 'size', saidSize, product.sizes) ? cS : '';
+  const ut = ' ' + userT + ' ';
+  const nowS = product ? product.sizes.filter((z) => saidSize(z, ut)) : [];
+  const nowC = product ? product.colors.filter((c) => saidColor(c, ut)) : [];
+  const keep = (k, list) => { const v = str((ctx.pending || {})[k]) || str(saved[k]); return list.find((x) => normAr(x) === normAr(v)) || ''; };
+  // المساعد ساعات يبدّل المقاس (40 → 41): اللي قالو الزبون في هذي الرسالة هو اللي يغلب
+  const vSize = nowS.length === 1 ? nowS[0] : cS && trusted(cS, 'size', saidSize, product.sizes) ? cS : product ? keep('size', product.sizes) : '';
   const cC = product ? product.colors.find((x) => normAr(x) === normAr(pick('color'))) : '';
-  const vColor = cC && trusted(cC, 'color', saidColor, product.colors) ? cC : (product && product.colors.length === 1 ? product.colors[0] : '');
+  const vColor = nowC.length === 1 ? nowC[0] : cC && trusted(cC, 'color', saidColor, product.colors) ? cC : (product && product.colors.length === 1 ? product.colors[0] : product ? keep('color', product.colors) : '');
   { // نحفظو اللي تجمّع حتى دُرك (يتمسح كي يوصل الملخص)
     const R = {}; ['product', 'qty', 'wilaya', 'name', 'phone', 'commune', 'address'].forEach((k) => { R[k] = pick(k); });
     R.size = vSize; R.color = vColor;
@@ -211,8 +226,8 @@ if (action === 'draft_order') {
   }
   const size = product.sizes.length ? vSize : '';
   if (product.sizes.length && !size) {
-    const okS = product.sizes.filter((z) => !(product.out || []).some((x) => x.size === z && !x.color));
-    return ask(L(`واش من مقاس تلبس في ${product.name}؟ كاين: ${okS.join('، ')}${product.fit && !/^المقاس عادي$/.test(product.fit) ? ` (${product.fit})` : ''}`, `Quelle taille pour ${product.name} ? Disponible : ${okS.join(', ')}`));
+    const okS = product.sizes.filter((z) => !(product.out || []).some((x) => x.size === z && !x.color) && !(vColor && isOut(product, z, vColor)));
+    return ask(L(`واش من مقاس تلبس في ${product.name}${vColor ? ' ' + vColor : ''}؟ كاين: ${okS.join('، ')}${product.fit && !/^المقاس عادي$/.test(product.fit) ? ` (${product.fit})` : ''}`, `Quelle taille pour ${product.name} ? Disponible : ${okS.join(', ')}`));
   }
   const color = product.colors.length ? vColor : '';
   if (product.colors.length && !color) return ask(L(`واش من لون تحب؟ كاين: ${product.colors.join('، ')}`, `Quelle couleur ? Disponible : ${product.colors.join(', ')}`));
@@ -221,9 +236,12 @@ if (action === 'draft_order') {
     const okColors = product.colors.filter((c) => !isOut(product, size, c));
     const okSizes = product.sizes.filter((z) => !isOut(product, z, color));
     const what = [size && L(`مقاس ${size}`, `taille ${size}`), color].filter(Boolean).join(' ');
-    let alt = '';
-    if (color && okColors.length) alt = L(`في مقاس ${size} كاين: ${okColors.join('، ')}`, `En ${size} il reste : ${okColors.join(', ')}`);
-    else if (size && okSizes.length) alt = L(`بالـ${color || 'لون هذا'} كاين المقاسات: ${okSizes.join('، ')}`, `En ${color || 'cette couleur'} il reste : ${okSizes.join(', ')}`);
+    const alts = [];
+    if (size && color && okColors.length) alts.push(L(`في مقاس ${size} كاين: ${okColors.join('، ')}`, `en ${size} : ${okColors.join(', ')}`));
+    if (color && size && okSizes.length) alts.push(L(`${color} كاين في المقاسات: ${okSizes.join('، ')}`, `en ${color} : ${okSizes.join(', ')}`));
+    if (!alts.length && okColors.length) alts.push(L(`كاين: ${okColors.join('، ')}`, `il reste : ${okColors.join(', ')}`));
+    if (!alts.length && okSizes.length) alts.push(L(`كاين المقاسات: ${okSizes.join('، ')}`, `il reste : ${okSizes.join(', ')}`));
+    const alt = alts.join(L('. ولا ', '. Ou '));
     return ask(L(`سمحلي، ${product.name} ${what} نفد 🙏 ${alt ? alt + '. واش تختار؟' : 'تحب تشوف حاجة أخرى؟'}`, `Désolé, ${product.name} ${what} est épuisé 🙏 ${alt ? alt + '. Que choisissez-vous ?' : 'Autre chose vous intéresse ?'}`));
   }
   let qty = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\D/g, ''), 10) || 1;

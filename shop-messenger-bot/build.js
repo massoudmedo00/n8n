@@ -150,11 +150,12 @@ add('6. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [1760
   options: { systemMessage: '=' + src('system_prompt.txt') + '\n\n{{ $json.context }}' },
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
 add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [1700, 540], {
-  modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
+  // 3.5 Flash يفهم المحادثة خير من Lite (ما يبدّلش المقاس، يتذكر واش قال الزبون)؛ يفكر قبل ما يجاوب → حد التوكنز أكبر
+  modelName: 'models/gemini-3.5-flash', options: { temperature: 0.4, maxOutputTokens: 4096 },
 }, { credentials: GEM_CRED });
 // الاحتياطي: نموذج Gemini آخر (يهدر دارجة ويرجع JSON، عكس Nemotron اللي كان يرد بلهجة أخرى وبلا طلبيات)
-add('Gemini 3.1 (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2020, 540], {
-  modelName: 'models/gemini-3.1-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
+add('Gemini Lite (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2020, 540], {
+  modelName: 'models/gemini-3.5-flash-lite', options: { temperature: 0.4, maxOutputTokens: 700 },
 }, { credentials: GEM_CRED });
 add('ذاكرة المحادثة', '@n8n/n8n-nodes-langchain.memoryBufferWindow', 1.3, [1860, 540], {
   sessionIdType: 'customKey', sessionKey: `={{ 'shop_' + ${CFG}.psid }}`, contextWindowLength: 12,
@@ -210,10 +211,24 @@ add('11. إرسال صورة المنتج', 'n8n-nodes-base.facebookGraphApi', 1
   graphSend(`{ ${recipient("$('9. تجهيز الإرسال').first().json.psid")}, messaging_type: 'RESPONSE', message: JSON.stringify({ attachment: { type: 'image', payload: { url: $('9. تجهيز الإرسال').first().json.image_url, is_reusable: true } } }) }`),
   fb({ onError: 'continueRegularOutput' }));
 // ===== رد صوتي (كي الزبون يبعث فويس) =====
-const SP = "$('9. تجهيز الإرسال').first().json";
+// الصوت ياخذ ~45 ثانية: نديروه في تنفيذ وحدو (ما نستناوش)، باش الرسالة الجاية تلقى ذاكرة الطلبية محفوظة
+const SP = "$('رسالة واحدة').first().json";
 add('رد صوتي؟', 'n8n-nodes-base.if', 2.2, [3760, 300], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
-    conditions: [{ id: id(), leftValue: `={{ ${SP}.voice }}`, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    conditions: [{ id: id(), leftValue: "={{ $('9. تجهيز الإرسال').first().json.voice }}", rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🔊 مهمة الصوت', 'n8n-nodes-base.code', 2, [3980, 440], {
+  jsCode: "// نبعثو نص الرد لتنفيذ آخر يحوّلو لصوت ويبعثو (بلا ما نستناوه)\nconst p = $('9. تجهيز الإرسال').first().json;\nreturn [{ json: { tts_job: true, psid: p.psid, tts_text: p.tts_text } }];",
+});
+add('🔊 صوت في الخلفية', 'n8n-nodes-base.executeWorkflow', 1.2, [4200, 440], {
+  source: 'database', workflowId: { __rl: true, value: '={{ $workflow.id }}', mode: 'id' },
+  workflowInputs: { mappingMode: 'defineBelow', value: {}, matchingColumns: [], schema: [], attemptToConvertTypes: false, convertFieldsToString: true },
+  mode: 'once', options: { waitForSubWorkflow: false },
+});
+add('🔊 مهمة صوت؟', 'n8n-nodes-base.if', 2.2, [0, 520], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.tts_job }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
     combinator: 'and' }, options: {},
 });
 add('🔊 تحويل الرد لصوت', 'n8n-nodes-base.httpRequest', 4.2, [3980, 220], {
@@ -248,7 +263,8 @@ const connections = {
   'الرمز صحيح؟': { main: m('رد: hub.challenge', 'رد: رمز خاطئ (403)') },
   'Webhook: رسائل مسنجر (POST)': { main: m('1. فرز الرسائل') },
   '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
-  'رسالة واحدة': { main: m('⚙️ الإعدادات') },
+  'رسالة واحدة': { main: m('🔊 مهمة صوت؟') },
+  '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '⚙️ الإعدادات') },
   '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },
   '⌨️ جاري الكتابة': { main: m('3. نوع المحتوى') },
   '3. نوع المحتوى': { main: m('صوت أم صورة؟') },
@@ -272,7 +288,7 @@ const connections = {
   'قراءة الطلبيات': { main: m('5. تجهيز السياق', 'رد: عطل تقني') },
   '5. تجهيز السياق': { main: m('6. المساعد الذكي') },
   'Gemini (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
-  'Gemini 3.1 (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
+  'Gemini Lite (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
   'ذاكرة المحادثة': { ai_memory: [[{ node: '6. المساعد الذكي', type: 'ai_memory', index: 0 }]] },
   '6. المساعد الذكي': { main: m('7. التحقق من الرد', '7. التحقق من الرد') },
   '7. التحقق من الرد': { main: m('8. نوع الكتابة') },
@@ -283,7 +299,8 @@ const connections = {
   '10. إرسال الرد': { main: m('صورة المنتج؟') },
   'صورة المنتج؟': { main: m('11. إرسال صورة المنتج', 'رد صوتي؟') },
   '11. إرسال صورة المنتج': { main: m('رد صوتي؟') },
-  'رد صوتي؟': { main: m('🔊 تحويل الرد لصوت') },
+  'رد صوتي؟': { main: m('🔊 مهمة الصوت') },
+  '🔊 مهمة الصوت': { main: m('🔊 صوت في الخلفية') },
   '🔊 تحويل الرد لصوت': { main: m('🔊 ملف الصوت') },
   '🔊 ملف الصوت': { main: m('🔊 WAV') },
   '🔊 WAV': { main: m('🔊 إرسال الصوت') },
@@ -293,7 +310,7 @@ for (const loop of Object.values(retryLoops)) for (const [k, v] of Object.entrie
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'ذاكرة المحادثة',
   '7. التحقق من الرد', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
-  'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
+  'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 مهمة الصوت', '🔊 صوت في الخلفية', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];
 
