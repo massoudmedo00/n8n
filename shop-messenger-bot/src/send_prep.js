@@ -49,10 +49,14 @@ function splitReply(t) {
   return out;
 }
 const parts = failed ? [text] : splitReply(text);
-const pause = (x) => Math.min(4, Math.round((1.2 + String(x || '').length / 35) * 10) / 10);
+// وقت الكتابة على قد طول الرسالة (الإنسان ما يكتبش 40 كلمة في ثانية)، بصح ما نخليوش الزبون يستنى بزاف
+const pause = (x) => Math.min(5, Math.round((1.2 + String(x || '').length / 22) * 10) / 10);
+// الرسالة الأولى: "راهو يكتب" بدا من كي شفنا الرسالة → نستناو غير الباقي من وقت الكتابة
+const elapsed = (Date.now() - (Number(cfg.started_ms) || Date.now())) / 1000;
+const wait1 = Math.max(0.3, Math.round((Math.min(7, 1.5 + String(parts[0] || '').length / 15) - elapsed) * 10) / 10);
 return [{ json: {
   voice, tts_text,
-  psid: v.psid, final_text: parts[0], full_text: text,
+  psid: v.psid, final_text: parts[0], full_text: text, wait1,
   part2: parts[1] || '', part3: parts[2] || '', wait2: pause(parts[1]), wait3: pause(parts[2]),
   image_url: failed ? '' : (v.image_url || ''),
   notify_text: !failed && v.notify && chatId ? `${store.store_name ? '🏪 ' + store.store_name + '\n' : ''}${v.notify}` : '',

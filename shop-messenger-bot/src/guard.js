@@ -62,5 +62,39 @@ function guardReply(t) {
 }
 let reply = str(v7.reply);
 // الملخص 📋 والتأكيد ✅ يحسبهم الكود من الجدول: ما نمسوهمش
-if (reply && !/📋|✅/u.test(reply)) reply = guardReply(reply);
-return [{ json: { ...v7, reply, ...(GUARD.length ? { guard: GUARD } : {}) } }];
+const coded = /📋|✅/u.test(reply);
+if (reply && !coded) reply = guardReply(reply);
+
+// ===== كيما الإنسان =====
+let msg = {}; try { msg = $('4. نص الرسالة').first().json || {}; } catch (e) { msg = {}; }
+const ARZ = msg.script === 'lat';
+// "ما نعرفش" طبيعية: بلاصة "وصّلت طلبك للمسؤول" → "خليني نتأكد ونرجعلك"
+if (!coded) {
+  reply = reply
+    .replace(/وص[ّ]?لت\s*(طلبك|سؤالك)\s*للمسؤول[،,]?\s*يتواصل معاك في أقرب وقت( إن شاء الله)?/u, ARZ ? 'khalini nt2aked w nrj3lek f a9rab wa9t' : 'خليني نتأكد ونرجعلك في أقرب وقت إن شاء الله')
+    .replace(/نوص[ّ]?ل\s*(سؤالك|طلبك)\s*للمسؤول/u, 'نتأكد ونرجعلك')
+    .replace(/المسؤول راهو على بالو، يتواصل معاك إن شاء الله/u, 'راني على بالي، نرجعلك غير نتأكد إن شاء الله');
+}
+// تفاعل برك (👍 على رسالة عادية): رد قصير كيما الإنسان
+if (msg.reaction_only && v7.action === 'none' && reply.length > 40) reply = ARZ ? '🙏' : 'مرحبا بيك 🙏';
+// الإيموجي: الزبون ما يستعملش → وحدة على الأكثر (في الختام)
+if (!coded && msg.kind === 'text' && !msg.emoji && !msg.reaction) {
+  const EM = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu;
+  const all = reply.match(EM) || [];
+  if (all.length > 1) { let k = 0; reply = reply.replace(EM, (e) => (++k === all.length ? e : '')).replace(/[ \t]{2,}/g, ' ').replace(/ +([،,.!؟?])/g, '$1').trim(); }
+}
+// ملخص قصير للمسؤول في تيليغرام كي يتحول ليه الزبون: واش حاب، وين، وآخر رسائلو
+let notify = v7.notify || '';
+if (/^🙋/u.test(notify)) {
+  const st = v7.state || {}; const d = ((st.draft || {}).o) || {}; const pr = st.profile || {};
+  const lines = [];
+  const want = [d.product, d.size && 'مقاس ' + d.size, d.color, d.qty && Number(d.qty) > 1 && '× ' + d.qty].filter(Boolean).join(' ');
+  if (want) lines.push(`🛍️ حاب: ${want}`);
+  const where = [d.wilaya || pr.wilaya, d.commune || pr.commune, d.dtype === 'home' ? 'للدار' : d.dtype === 'office' ? 'للمكتب' : ''].filter(Boolean).join('، ');
+  if (where) lines.push(`📍 ${where}`);
+  if (ctx.pending) lines.push(`📋 عندو طلبية تستنى التأكيد ${ctx.pending.id}`);
+  const hx = ((st.hist || {}).x || []).slice(-4, -1).map((x) => '• ' + String(x).replace(/\s+/g, ' ').slice(0, 90));
+  if (hx.length) lines.push('💬 قبل:\n' + hx.join('\n'));
+  if (lines.length) notify += '\n— ملخص —\n' + lines.join('\n');
+}
+return [{ json: { ...v7, reply, notify, ...(GUARD.length ? { guard: GUARD } : {}) } }];

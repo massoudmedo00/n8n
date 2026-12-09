@@ -1,5 +1,9 @@
 // 🎓 نجهزو محادثات الصفحة القديمة: نفرقو بين كلام الزبون وكلام صاحب المتجر، ونحيو ردود البوت الأوتوماتيكية
-const res = $input.first().json || {};
+// المحادثات من 🎓 محادثات الصفحة، ورسائل البوت المسجلة (metadata: 'bot') من 🎓 رسائل البوت
+let res = {}; try { res = $('🎓 محادثات الصفحة').first().json || {}; } catch (e) { res = {}; }
+const inp = $input.first().json || {};
+if (!res.data && inp.data) res = inp;
+const BOTSET = new Set((Array.isArray(inp.mids) ? inp.mids : []).map(String));
 const convs = (res.data || []).filter((c) => c.messages && Array.isArray(c.messages.data) && c.messages.data.length);
 // الصفحة هي اللي كاينة في كل المحادثات
 const cnt = {};
@@ -13,13 +17,14 @@ const AI = /\d,\d{3} دج|\(مثلاً 0\d|مستشار الأناقة|نوصّ�
 const AUTO = /رد تلقائي|replied to a post|تم الرد على رسالتك الترحيبية|نشكرك على تواصلك|شكرًا على اهتمامك|سنوافيك بالمزيد|هل يمكنني الدردشة مع شخص|هل يمكنك إخباري بالمزيد/iu;
 const out = []; let owner = 0; let skipped = 0; let aiConvs = 0;
 for (const c of convs) {
-  if (c.messages.data.some((m) => m.from && m.from.id === pageId && AI.test(String(m.message || '')))) { aiConvs++; continue; }
+  // ردود البوت المسجلة نحيوها سطر بسطر؛ المحادثة كاملة تتحيا غير إذا فيها ردود AI قديمة ما تسجلتش (قبل ما نبداو نسجلو)
+  if (c.messages.data.some((m) => m.from && m.from.id === pageId && !BOTSET.has(String(m.id || '')) && AI.test(String(m.message || '')))) { aiConvs++; continue; }
   const lines = [];
   for (const m of c.messages.data.slice().reverse()) {
     const t = String(m.message || '').replace(/\s+/g, ' ').trim();
     if (!t) continue;
     const mine = !!(m.from && m.from.id === pageId);
-    if ((mine && BOT.test(t)) || AUTO.test(t)) { skipped++; continue; }
+    if ((mine && (BOTSET.has(String(m.id || '')) || BOT.test(t))) || AUTO.test(t)) { skipped++; continue; }
     lines.push((mine ? 'صاحب المتجر: ' : 'زبون: ') + t.slice(0, 300));
   }
   const o = lines.filter((l) => l.startsWith('صاحب')).length;

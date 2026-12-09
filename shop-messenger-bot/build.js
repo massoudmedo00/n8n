@@ -23,9 +23,10 @@ const RETRY = { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 };
 const doc = { __rl: true, value: `={{ ${CFG}.sheet_id }}`, mode: 'id' };
 const tab = (name) => ({ __rl: true, value: name, mode: 'name' });
 const sheetsRead = (sheet) => ({ resource: 'sheet', operation: 'read', documentId: doc, sheetName: tab(sheet), filtersUI: {}, options: {} });
+// كل رسالة يبعثها البوت فيها metadata: 'bot' → فيسبوك يرجعها في الـ echo، هكا نفرقو بين ردود البوت وردود صاحب المتجر بيدو
 const graphSend = (paramsExpr) => ({
   hostUrl: 'graph.facebook.com', httpRequestMethod: 'POST', graphApiVersion: 'v23.0',
-  node: 'me', edge: 'messages', options: { queryParametersJson: '={{ JSON.stringify(' + paramsExpr + ') }}' },
+  node: 'me', edge: 'messages', options: { queryParametersJson: '={{ JSON.stringify(' + paramsExpr.replace(/message: JSON\.stringify\(\{ /g, "message: JSON.stringify({ metadata: 'bot', ") + ') }}' },
 });
 const recipient = (psidExpr) => `recipient: JSON.stringify({ id: ${psidExpr} })`;
 const switchRule = (key, field, values) => ({
@@ -63,6 +64,15 @@ add('رد: hub.challenge', 'n8n-nodes-base.respondToWebhook', 1.1, [-240, -200],
 add('رد: رمز خاطئ (403)', 'n8n-nodes-base.respondToWebhook', 1.1, [-240, 0], { respondWith: 'text', responseBody: 'Forbidden', options: { responseCode: 403 } });
 add('Webhook: رسائل مسنجر (POST)', 'n8n-nodes-base.webhook', 2, [-900, 160], { httpMethod: 'POST', path: 'shop-messenger', options: {} }, { webhookId: id() });
 add('1. فرز الرسائل', 'n8n-nodes-base.code', 2, [-680, 160], { jsCode: fs.readFileSync(path.join(__dirname, 'src/split_messages.js'), 'utf8') });
+add('🗂️ رسالة من الصفحة؟', 'n8n-nodes-base.if', 2.2, [-570, 340], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.echo }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🗂️ نسجلو رسالة الصفحة', 'n8n-nodes-base.postgres', 2.6, [-350, 340], {
+  operation: 'executeQuery', query: 'INSERT INTO bot_msgs (mid, psid, by, text, app) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (mid) DO NOTHING',
+  options: { queryReplacement: '={{ [ $json.mid, $json.psid, $json.echo, $json.text, $json.app ] }}' },
+}, { credentials: PG_CRED, onError: 'continueRegularOutput' });
 add('2. معالجة كل رسالة', 'n8n-nodes-base.executeWorkflow', 1.2, [-460, 160], {
   source: 'database', workflowId: { __rl: true, value: '={{ $workflow.id }}', mode: 'id' },
   workflowInputs: { mappingMode: 'defineBelow', value: {}, matchingColumns: [], schema: [], attemptToConvertTypes: false, convertFieldsToString: true },
@@ -73,7 +83,7 @@ add('رسالة واحدة', 'n8n-nodes-base.executeWorkflowTrigger', 1.1, [0, 3
 // ===== دور الزبون (Postgres): رسائل نفس الزبون تتعالج وحدة بعد وحدة، والحالة محفوظة في القاعدة =====
 // كي يكون الزبون راهو يتعالج، الرسالة تتحط في الصندوق وهذا التنفيذ يحبس؛ التنفيذ اللي راهو يخدم يكمل بيها من بعد
 const DB_SQL = src('bot_db.sql');
-const MSG_PARAMS = "={{ ((m) => [ String(m.psid || ''), m.next_job ? '' : JSON.stringify({ psid: m.psid, page_id: m.page_id || '', mid: m.mid || '', text: m.text || '', att_type: m.att_type || '', att_url: m.att_url || '', target_wf: m.target_wf || '' }) ])($('رسالة واحدة').first().json) }}";
+const MSG_PARAMS = "={{ ((m) => [ String(m.psid || ''), m.next_job ? '' : JSON.stringify({ psid: m.psid, page_id: m.page_id || '', mid: m.mid || '', text: m.text || '', att_type: m.att_type || '', att_url: m.att_url || '', reply_to: m.reply_to || '', reaction: m.reaction || '', target_wf: m.target_wf || '' }) ])($('رسالة واحدة').first().json) }}";
 // 1) نحطو الرسالة في الصندوق  2) نستناو 6 ثواني باش الزبون يكمل يكتب  3) ناخذو الدور ونجاوبو على كلش مرة وحدة
 add('📥 استلام الرسالة', 'n8n-nodes-base.postgres', 2.6, [-220, 100], {
   operation: 'executeQuery', query: "SELECT ok FROM bot_put($1::text, NULLIF($2, '')::jsonb)",
@@ -82,7 +92,8 @@ add('📥 استلام الرسالة', 'n8n-nodes-base.postgres', 2.6, [-220, 1
 add('⏳ نستناو يكمل', 'n8n-nodes-base.wait', 1.1, [-220, -60], { amount: "={{ $('رسالة واحدة').first().json.next_job ? 1 : 6 }}", unit: 'seconds' }, { webhookId: id() });
 add('📥 دور الزبون', 'n8n-nodes-base.postgres', 2.6, [0, 100], {
   operation: 'executeQuery',
-  query: "SELECT x.*, t.state FROM bot_take($1::text, NULL, 5) t, jsonb_to_record(t.msg) AS x(psid text, page_id text, mid text, text text, att_type text, att_url text, mids jsonb, batch int)",
+  // human_t: آخر مرة صاحب المتجر جاوب هذا الزبون بيدو · reply_text: الرسالة اللي الزبون راهو يرد عليها (رد ولا 👍)
+  query: "SELECT x.*, t.state, (SELECT floor(extract(epoch FROM max(b.t)) * 1000) FROM bot_msgs b WHERE b.psid = $1::text AND b.by = 'human') AS human_t, (SELECT left(b.text, 300) FROM bot_msgs b WHERE b.mid = x.reply_to) AS reply_text, floor(extract(epoch FROM clock_timestamp()) * 1000) AS started_ms FROM bot_take($1::text, NULL, 5) t, jsonb_to_record(t.msg) AS x(psid text, page_id text, mid text, text text, att_type text, att_url text, mids jsonb, batch int, reply_to text, reaction text)",
   options: { queryReplacement: "={{ [ String($('رسالة واحدة').first().json.psid || '') ] }}" },
 }, { credentials: PG_CRED, onError: 'continueErrorOutput' });
 add('📥 دوري؟', 'n8n-nodes-base.if', 2.2, [220, 100], {
@@ -90,6 +101,28 @@ add('📥 دوري؟', 'n8n-nodes-base.if', 2.2, [220, 100], {
     conditions: [{ id: id(), leftValue: '={{ $json.psid }}', rightValue: '', operator: { type: 'string', operation: 'notEmpty', singleValue: true } }],
     combinator: 'and' }, options: {},
 });
+// 🙋 صاحب المتجر جاوب هذا الزبون بيدو في آخر 6 ساعات → البوت يسكت معاه (يحفظ رسالتو في التاريخ برك)
+const HUMAN_PAUSE_H = 6;
+add('🙋 صاحب المتجر جاوب؟', 'n8n-nodes-base.if', 2.2, [330, 220], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: `={{ Number($json.human_t || 0) > Date.now() - ${HUMAN_PAUSE_H} * 3600e3 }}`, rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🙋 نسكتو', 'n8n-nodes-base.code', 2, [550, 220], { jsCode: [
+  '// صاحب المتجر راهو يهدر مع هذا الزبون: البوت ما يجاوبش، بصح نحفظو رسالة الزبون في التاريخ باش كي يرجع يكون على بالو',
+  'const j = $input.first().json;',
+  'const s = { ...(j.state || {}) };',
+  'const h = s.hist && Array.isArray(s.hist.x) ? { ...s.hist } : { t: 0, x: [] };',
+  'if (j.text) h.x = [...h.x, String(j.text).slice(0, 300)].slice(-15);',
+  'h.t = Date.now(); s.hist = h;',
+  's.mids = [...(s.mids || []), ...(Array.isArray(j.mids) ? j.mids : [j.mid])].filter(Boolean).slice(-40);',
+  's.t = Date.now(); s.human_t = Number(j.human_t) || 0;',
+  'return [{ json: { psid: j.psid, state: JSON.stringify(s) } }];',
+].join('\n') });
+add('🙋 نطلقو الدور', 'n8n-nodes-base.postgres', 2.6, [770, 220], {
+  operation: 'executeQuery', query: 'SELECT more FROM bot_done($1::text, $2::jsonb)',
+  options: { queryReplacement: '={{ [ $json.psid, $json.state ] }}' },
+}, { credentials: PG_CRED, onError: 'continueRegularOutput' });
 add('🛠️ أول مرة؟', 'n8n-nodes-base.if', 2.2, [220, -60], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
     conditions: [{ id: id(), leftValue: '={{ $runIndex < 1 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
@@ -125,6 +158,9 @@ add('⚙️ الإعدادات', 'n8n-nodes-base.set', 3.4, [220, 300], {
     { id: id(), name: 'telegram_chat_id', value: TG_CHAT, type: 'string' },
   ] },
 });
+// 👀 "شاف" الرسالة قبل ما يبدا يكتب (كيما الإنسان)
+add('👀 شاف الرسالة', 'n8n-nodes-base.facebookGraphApi', 1, [330, 420],
+  graphSend(`{ ${recipient(CFG + '.psid')}, sender_action: 'mark_seen' }`), fb({ onError: 'continueRegularOutput' }));
 add('⌨️ جاري الكتابة', 'n8n-nodes-base.facebookGraphApi', 1, [440, 300],
   graphSend(`{ ${recipient(CFG + '.psid')}, sender_action: 'typing_on' }`), fb({ onError: 'continueRegularOutput' }));
 
@@ -252,6 +288,7 @@ function quotaRetry(writeNode, label, refeedCode, [x, y]) {
 quotaRetry('8أ. حفظ الطلبية', 'طلبية', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 160]);
 quotaRetry('8ب. تسجيل طلب التواصل', 'تواصل', "return [{ json: $('7. التحقق من الرد').first().json.row }];", [2660, 520]);
 add('9. تجهيز الإرسال', 'n8n-nodes-base.code', 2, [2880, 300], { jsCode: SHIM + src('send_prep.js') });
+add('⏳ يكتب 1', 'n8n-nodes-base.wait', 1.1, [2990, 140], { amount: '={{ $json.wait1 }}', unit: 'seconds' }, { webhookId: id() });
 add('10. إرسال الرد', 'n8n-nodes-base.facebookGraphApi', 1, [3100, 300],
   graphSend(`{ ${recipient('$json.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: $json.final_text }) }`),
   fb({ retryOnFail: true, maxTries: 3, waitBetweenTries: 2000, onError: 'continueRegularOutput' }));
@@ -331,14 +368,17 @@ const connections = {
   '🔑 رمز التحقق': { main: m('الرمز صحيح؟') },
   'الرمز صحيح؟': { main: m('رد: hub.challenge', 'رد: رمز خاطئ (403)') },
   'Webhook: رسائل مسنجر (POST)': { main: m('1. فرز الرسائل') },
-  '1. فرز الرسائل': { main: m('2. معالجة كل رسالة') },
+  '1. فرز الرسائل': { main: m('🗂️ رسالة من الصفحة؟') },
+  '🗂️ رسالة من الصفحة؟': { main: m('🗂️ نسجلو رسالة الصفحة', '2. معالجة كل رسالة') },
   'رسالة واحدة': { main: m('🔊 مهمة صوت؟') },
   '🔊 مهمة صوت؟': { main: m('🔊 تحويل الرد لصوت', '📥 استلام الرسالة') },
   '📥 استلام الرسالة': { main: m('⏳ نستناو يكمل', '🛠️ أول مرة؟') },
   '⏳ نستناو يكمل': { main: m('📥 دور الزبون') },
   // خطأ هنا يرجع لـ«أول مرة؟» (ماشي مباشرة لـ«بلا قفل»): مسار قصير من المخرج 2 يخلي $('📥 دور الزبون').first() يقرا المخرج الفارغ
   '📥 دور الزبون': { main: m('📥 دوري؟', '🛠️ أول مرة؟') },
-  '📥 دوري؟': { main: m('⚙️ الإعدادات') },
+  '📥 دوري؟': { main: m('🙋 صاحب المتجر جاوب؟') },
+  '🙋 صاحب المتجر جاوب؟': { main: m('🙋 نسكتو', '⚙️ الإعدادات') },
+  '🙋 نسكتو': { main: m('🙋 نطلقو الدور') },
   '🛠️ أول مرة؟': { main: m('🛠️ تجهيز قاعدة البوت', '📥 بلا قفل') },
   '🛠️ تجهيز قاعدة البوت': { main: m('📥 استلام الرسالة') },
   '📥 بلا قفل': { main: m('⚙️ الإعدادات') },
@@ -347,7 +387,8 @@ const connections = {
   '🔓 نهاية الدور': { main: m('➡️ رسائل أخرى؟') },
   '➡️ رسائل أخرى؟': { main: m('➡️ الرسالة الجاية') },
   '➡️ الرسالة الجاية': { main: m('➡️ نكملو') },
-  '⚙️ الإعدادات': { main: m('⌨️ جاري الكتابة') },
+  '⚙️ الإعدادات': { main: m('👀 شاف الرسالة') },
+  '👀 شاف الرسالة': { main: m('⌨️ جاري الكتابة') },
   '⌨️ جاري الكتابة': { main: m('3. نوع المحتوى') },
   '3. نوع المحتوى': { main: m('صوت أم صورة؟') },
   'صوت أم صورة؟': { main: m('⬇️ تحميل الصوت', '⬇️ تحميل الصورة', '4. نص الرسالة') },
@@ -378,7 +419,8 @@ const connections = {
   '8. نوع الكتابة': { main: m('سطر الطلبية', 'سطر التحويل', '9. تجهيز الإرسال') },
   'سطر الطلبية': { main: m('8أ. حفظ الطلبية') },
   'سطر التحويل': { main: m('8ب. تسجيل طلب التواصل') },
-  '9. تجهيز الإرسال': { main: [[{ node: '10. إرسال الرد', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
+  '9. تجهيز الإرسال': { main: [[{ node: '⏳ يكتب 1', type: 'main', index: 0 }, { node: 'إشعار التاجر؟', type: 'main', index: 0 }]] },
+  '⏳ يكتب 1': { main: m('10. إرسال الرد') },
   '10. إرسال الرد': { main: m('رسالة 2؟') },
   'رسالة 2؟': { main: m('⌨️ يكتب 2', 'صورة المنتج؟') },
   '⌨️ يكتب 2': { main: m('⏳ مهلة 2') },
@@ -429,15 +471,19 @@ add('🎓 تدريب البوت (يدوي)', 'n8n-nodes-base.manualTrigger', 1, 
 add('🎓 كل أسبوع', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 1600], { rule: { interval: [{ field: 'weeks', weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 4 }] } });
 task('🎓 قرار التدريب', [220, 1500], 'train');
 add('🎓 محادثات الصفحة', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 1400],
-  graphGet('me', 'conversations', "{ fields: 'participants,updated_time,messages.limit(40){message,from,created_time}', limit: 30, platform: 'messenger' }"),
+  graphGet('me', 'conversations', "{ fields: 'participants,updated_time,messages.limit(30){id,message,from,created_time}', limit: 50, platform: 'messenger' }"),
   fb({ retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 }));
+// رسائل البوت المسجلة (metadata: 'bot'): ما نتعلموش منها، باش البوت يتعلم من صاحب المتجر برك
+add('🎓 رسائل البوت', 'n8n-nodes-base.postgres', 2.6, [1210, 1560],
+  pg("SELECT coalesce(json_agg(mid), '[]'::json) AS mids FROM bot_msgs WHERE by = 'bot' AND t > now() - interval '120 days'"),
+  { credentials: PG_CRED, alwaysOutputData: true, onError: 'continueRegularOutput' });
 add('🎓 تجهيز المحادثات', 'n8n-nodes-base.code', 2, [1320, 1400], { jsCode: 'const REF = ' + JSON.stringify(JSON.parse(src('ref_convs.json'))) + ';\n' + src('train_prep.js') });
 add('🎓 كافي؟', 'n8n-nodes-base.if', 2.2, [1540, 1400], {
   conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
     conditions: [{ id: id(), leftValue: '={{ $json.enough }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
     combinator: 'and' }, options: {},
 });
-const TRAIN_PROMPT = 'هذي محادثات مسنجر تاع متاجر جزائرية، في جوج أجزاء: (أولاً) محادثات صاحب المتجر الحقيقية، و(ثانياً) محادثات مرجعية من متاجر أخرى. الهدف: بوت يهدر كيما بنادم جزائري، بنفس نبرة صاحب المتجر، ويعرف يتعامل مع كل الحالات. خوذ النبرة والعبارات من الجزء الأول قبل كلش؛ ومن الجزء الثاني خوذ كيفاش يتعاملو مع الحالات (التوصيل، المقاس، الدفع عند الاستلام، التفاوض، الإلغاء، الشكاوي، الثقة، الفرانسي والعربيزي) بالدارجة. رجع JSON برك بهذا الشكل: {"style": "وصف (5 حتى 9 جمل): كيفاش يسلم، كيفاش ينادي الزبون (خويا، ختي، ...)، طول الجمل، الإيموجي، دارجة ولا فرنسية، كيفاش يختم ويدفع الزبون يطلب", "phrases": ["عبارات دارجة طبيعية يعاودها، من 10 حتى 20"], "faq": [{"q": "حالة ولا سؤال يعاودوه الزبائن", "a": "كيفاش يجاوب بالدارجة وبنفس النبرة"}], "avoid": ["حوايج يتجنبها"]}. faq من 10 حتى 20 وتغطي الحالات المختلفة. القواعد: ما تكتبش أسعار ولا أرقام هواتف ولا أسماء ولا عناوين ولا وعود (تخفيض، توصيل مجاني، ضمان، استبدال) — هذي المعلومات تجي من جدول المتجر برك؛ في الأجوبة قول مثلاً «نقولك السعر» ولا «حسب الولاية». تجاهل الردود الأوتوماتيكية. اكتب بالدارجة الجزائرية بالحروف العربية.';
+const TRAIN_PROMPT = 'هذي محادثات مسنجر تاع متاجر جزائرية، في جوج أجزاء: (أولاً) محادثات صاحب المتجر الحقيقية (قدام وجداد)، و(ثانياً) محادثات مرجعية من متاجر أخرى. الهدف: بوت يهدر كيما بنادم جزائري. تعلّم **طريقة الكلام ونسقو** برك، ماشي الكلمات ولا السلع بعينها: طول الرسائل (كلمة، جملة، ولا بزاف؟)، الإيقاع (يقسم الكلام لرسائل قصار ورا بعضاهم؟)، كيفاش يفتح ويسلّم، كيفاش ينادي الزبون، كيفاش يجاوب على سؤال مباشر (مباشرة ولا بمقدمة؟)، كيفاش يسقسي، كيفاش يعتذر، كيفاش يختم، الإيموجي (قداش وواش من نوع)، الدارجة/الفرانسي/العربيزي، والأدب. خوذ النبرة من الجزء الأول قبل كلش؛ والجزء الثاني يعاونك تفهم كيفاش يتعاملو مع الحالات (التوصيل، المقاس، الدفع، التفاوض، الإلغاء، الشكاوي، الثقة) بنفس النسق. ممنوع: أسماء السلع ولا أنواعها (بيجامة، ساعة، صباط...)، الأسعار، أرقام الهواتف، الأسماء، العناوين، سياسات المحل (توصيل ولا لا، تبديل، ضمان، تخفيض) — هذي كلها تجي من جدول المتجر. رجع JSON برك بهذا الشكل: {"style": "وصف النسق (6 حتى 10 جمل): طول الرسائل، الإيقاع، الافتتاح، المناداة، طريقة الجواب والسؤال، الاعتذار، الختام، الإيموجي، اللغة", "phrases": ["عبارات عامة يعاودها (تحية، موافقة، اعتذار، استنى، ختام)، من 10 حتى 20، بلا أسماء سلع"], "faq": [{"q": "نوع الموقف (زبون يسقسي على السعر، زبون متردد، زبون غضبان...)", "a": "كيفاش يتصرف بنفس النسق (بلا معلومات محل)"}], "avoid": ["حوايج ما يديرهاش في الهدرة"]}. faq من 8 حتى 15. تجاهل الردود الأوتوماتيكية. اكتب بالدارجة الجزائرية بالحروف العربية.';
 add('🎓 Gemini: تحليل الأسلوب', 'n8n-nodes-base.httpRequest', 4.2, [1760, 1300], {
   method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent',
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
@@ -463,6 +509,16 @@ add('🎓 حفظ في القاعدة', 'n8n-nodes-base.postgres', 2.6, [2640, 13
     "={{ [ $('🎓 نحفظو الأسلوب').first().json.style ] }}"), { credentials: PG_CRED });
 tg(['🎓 خبر التاجر', [2860, 1300], "={{ '🎓 البوت تعلّم الطريقة تاعك من ' + $('🎓 نحفظو الأسلوب').first().json.convs + ' محادثة (' + $('🎓 نحفظو الأسلوب').first().json.faq + ' سؤال يعاودوه الزبائن). من درك يهدر كيفك 👌' }}"]);
 tg(['🎓 ما كفاش', [1760, 1500], "={{ '🎓 ما لقيتش محادثات كافية في الصفحة باش البوت يتعلم الطريقة تاعك (' + $json.convs + ' محادثة فيها ردودك). جاوب على زبائن بيدك وعاود جرب.' }}"]);
+// 🔧 مرة وحدة بعد التركيب: نجهزو جداول القاعدة ونشتركو الصفحة في الإشعارات (رسائل صاحب المتجر، التفاعلات 👍)
+add('🔧 تفعيل الإشعارات (يدوي)', 'n8n-nodes-base.manualTrigger', 1, [0, 2200], {});
+const BOT_MSGS_SQL = DB_SQL.slice(DB_SQL.indexOf('CREATE TABLE IF NOT EXISTS bot_msgs'), DB_SQL.indexOf('CREATE TABLE IF NOT EXISTS bot_state'));
+add('🔧 جداول القاعدة', 'n8n-nodes-base.postgres', 2.6, [220, 2200], { operation: 'executeQuery', query: BOT_MSGS_SQL + 'SELECT 1 AS ok;', options: {} }, { credentials: PG_CRED, onError: 'continueRegularOutput' });
+add('🔧 اشتراك الصفحة', 'n8n-nodes-base.facebookGraphApi', 1, [440, 2200], {
+  hostUrl: 'graph.facebook.com', httpRequestMethod: 'POST', graphApiVersion: 'v23.0', node: 'me', edge: 'subscribed_apps',
+  options: { queryParametersJson: '={{ JSON.stringify({ subscribed_fields: "messages,messaging_postbacks,message_deliveries,message_reads,message_echoes,message_reactions" }) }}' },
+}, fb({ executeOnce: true, onError: 'continueRegularOutput' }));
+connections['🔧 تفعيل الإشعارات (يدوي)'] = { main: m('🔧 جداول القاعدة') };
+connections['🔧 جداول القاعدة'] = { main: m('🔧 اشتراك الصفحة') };
 // 🔁 المتابعة: كل نص ساعة، زبون مهتم سكت من 2 حتى 22 ساعة → رسالة وحدة (داخل 24 ساعة تاع مسنجر، بين 9 الصباح و10 الليل)
 add('⏰ متابعة الزبائن', 'n8n-nodes-base.scheduleTrigger', 1.2, [0, 1800], { rule: { interval: [{ field: 'minutes', minutesInterval: 30 }] } });
 const MS = (i) => `(extract(epoch FROM now() - interval '${i}') * 1000)::bigint`;
@@ -473,6 +529,7 @@ WHERE (busy_until IS NULL OR busy_until < now())
   AND ((jsonb_typeof(state->'draft') = 'object' AND coalesce(state->'draft'->'o'->>'product', '') <> '') OR coalesce(state->>'lastq', '') LIKE '%📋%')
   AND coalesce((state->>'fu_t')::bigint, 0) < (state->>'t')::bigint
   AND coalesce((state->>'handoff_t')::bigint, 0) < ${MS('24 hours')}
+  AND NOT EXISTS (SELECT 1 FROM bot_msgs b WHERE b.psid = bot_state.psid AND b.by = 'human' AND b.t > now() - interval '24 hours')
   AND extract(hour FROM now() AT TIME ZONE 'Africa/Algiers') BETWEEN 9 AND 21
 ORDER BY (state->>'t')::bigint
 LIMIT 20`), { credentials: PG_CRED, onError: 'continueErrorOutput' });
@@ -506,7 +563,8 @@ Object.assign(connections, {
   // التدريب وقائمة الاتصال يستعملو نفس الإعدادات (تيليغرام)؛ task يقول شكون قلّع
   '⚙️ إعدادات المتابعة': { main: m('🧭 أي مهمة؟') },
   '🧭 أي مهمة؟': { main: m('📞 زبائن ما ردوش', '🎓 محادثات الصفحة') },
-  '🎓 محادثات الصفحة': { main: m('🎓 تجهيز المحادثات') },
+  '🎓 محادثات الصفحة': { main: m('🎓 رسائل البوت') },
+  '🎓 رسائل البوت': { main: m('🎓 تجهيز المحادثات') },
   '🎓 تجهيز المحادثات': { main: m('🎓 كافي؟') },
   '🎓 كافي؟': { main: m('🎓 Gemini: تحليل الأسلوب', '🎓 ما كفاش') },
   '🎓 Gemini: تحليل الأسلوب': { main: m('🎓 نحفظو الأسلوب', '🎓 Gemini احتياطي') },
@@ -526,7 +584,7 @@ Object.assign(connections, {
 });
 // المساعد وما بعدو في نفس سطر القراءات (بعد مرحلة الصوت والصور)
 const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. المساعد الذكي', 'OpenRouter: Nemotron Ultra (أساسي)', 'OpenRouter: ERNIE (احتياطي)', 'Postgres Chat Memory',
-  '7. التحقق من الرد', '🛡️ حارس الردود', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', 'رسالة 2؟', '⌨️ يكتب 2', '⏳ مهلة 2', '10ب. الرسالة 2', 'رسالة 3؟', '⌨️ يكتب 3', '⏳ مهلة 3', '10ج. الرسالة 3', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
+  '7. التحقق من الرد', '🛡️ حارس الردود', '8. نوع الكتابة', 'سطر الطلبية', '8أ. حفظ الطلبية', 'سطر التحويل', '8ب. تسجيل طلب التواصل', '9. تجهيز الإرسال', '⏳ يكتب 1', 'رسالة 2؟', '⌨️ يكتب 2', '⏳ مهلة 2', '10ب. الرسالة 2', 'رسالة 3؟', '⌨️ يكتب 3', '⏳ مهلة 3', '10ج. الرسالة 3', ...Object.values(retryLoops).flatMap((l) => Object.keys(l).filter((k) => k.startsWith('⏳'))), '10. إرسال الرد',
   'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 مهمة الصوت', '🔊 صوت في الخلفية', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];

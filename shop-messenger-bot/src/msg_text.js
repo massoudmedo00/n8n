@@ -19,6 +19,17 @@ if (m.kind === 'audio') {
 } else if (m.kind === 'other') {
   userText = `(الزبون بعث ملف من نوع "${m.att_type || 'غير معروف'}" ما نقدروش نقراوه. اطلب منو يكتب ولا يبعث صورة)`;
 }
+// 👍 ❤️ على رسالة: على الملخص 📋 = موافقة (تأكيد الطلبية)؛ على رسالة أخرى = الزبون راضي برك
+const replied = String(m.reply_text || '').trim();
+const pendingSummary = /📋/u.test(replied) || (!replied && /📋/u.test(String((m.state || {}).lastq || '')));
+let reactionOnly = false;
+if (m.reaction) {
+  if (pendingSummary) userText = `واه ${m.reaction}`;
+  else { userText = `(الزبون دار ${m.reaction} على رسالتك${replied ? ': «' + replied.slice(0, 120) + '»' : ''}. ما سقسى حتى حاجة)`; reactionOnly = true; }
+} else if (replied && userText) {
+  // الزبون رد على رسالة معينة (swipe reply): نقولو للمساعد على واش راهو يجاوب
+  userText = `${userText}\n(الزبون راهو يرد على رسالتك: «${replied.slice(0, 160)}»)`;
+}
 // لغة الزبون: نقراو النص الأصلي (ماشي المقدمة بالعربية): فرنسية ولا دارجة (حتى Arabizi = دارجة)
 function detectLang(t) {
   t = String(t || '');
@@ -39,4 +50,11 @@ for (const k of Object.keys(LG)) if (Date.now() - (LG[k].t || 0) > 864e5) delete
 const det = m.kind === 'audio' && (said.match(/[\u0600-\u06FF]/g) || []).length >= 6 ? 'ar' : detectLang(said);
 const lang = det || (LG[m.psid] || {}).l || 'ar';
 if (m.psid) LG[m.psid] = { l: lang, t: Date.now() };
-return [{ json: { ...m, user_text: userText.slice(0, 1500), lang } }];
+// نسق الزبون (باش البوت يهدر كيفو): عربيزي؟ إيموجي؟ قداش يكتب؟
+const raw = String(m.text || '').trim();
+const arN = (raw.match(/[\u0600-\u06FF]/g) || []).length; const latN = (raw.match(/[a-z]/gi) || []).length;
+const ARZ = /(^|[^a-z])(slm|salam|salem|chhal|ch7al|chehal|chal|wach|wech|kach|kayen|kayn|kayna|nheb|n7eb|bghit|rani|raki|mlih|sahit|saha|khouya|khoya|khti|labas|wesh|bsah|nchallah|inchallah|3andkom|ndir|nchri|dork|drk|mazal|ana|nta|nti|hada|hadi|bach|ki|wela|wla)(?![a-z])|[a-z][2379][a-z]/i;
+const script = lang !== 'fr' && m.kind === 'text' && arN === 0 && latN >= 3 && ARZ.test(raw) ? 'lat' : 'ar';
+const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(raw);
+const words = raw ? raw.split(/\s+/).length : 0;
+return [{ json: { ...m, user_text: userText.slice(0, 1500), lang, script, emoji, words, reaction_only: reactionOnly } }];

@@ -7,10 +7,10 @@ const valCode = LIB + fs.readFileSync(path.join(__dirname, '../src/validate.js')
 const guardCode = LIB + fs.readFileSync(path.join(__dirname, '../src/guard.js'), 'utf8');
 const rows = (tab) => { const [h, ...r] = T[tab]; return r.map((x) => ({ json: Object.fromEntries(h.map((k, i) => [k, x[i]])) })); };
 let orders = [];
-let LANG = 'ar'; let FAIL = ''; const SDG = {}; const gsd = () => SDG;
+let LANG = 'ar'; let FAIL = ''; let MSG = {}; let STATE = null; const SDG = {}; const gsd = () => SDG;
 function run(text, aiOut, rawOut) {
   const nodes = {
-    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers' } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text, lang: LANG } }],
+    '⚙️ الإعدادات': [{ json: { psid: 'P1', timezone: 'Africa/Algiers', ...(STATE ? { state: STATE } : {}) } }], 'رسالة واحدة': [{ json: { psid: 'P1', text } }], '4. نص الرسالة': [{ json: { user_text: text, lang: LANG, ...MSG } }],
     'قراءة إعدادات المتجر': rows('Store'), 'قراءة المنتجات': rows('Products'), 'قراءة أسعار التوصيل': rows('Delivery'),
     'قراءة الطلبيات': orders.length ? orders.map((o) => ({ json: o })) : [{ json: {} }],
   };
@@ -235,7 +235,7 @@ SDG.handoffs = {};
 v = run('كيسموه المسؤول تاعك', { action: 'handoff', reason: 'يسقسي على اسم المسؤول', reply: '' });
 check(v.write === 'handoff', 'first handoff written');
 v = run('ما اسمه', { action: 'handoff', reason: 'اسم المسؤول', reply: 'راني وصلتلو كل كلامك ودرك يتواصل معاك.' });
-check(v.write === 'none' && !v.notify && /على بالو/.test(v.reply), 'second handoff not spammed: ' + v.reply);
+check(v.write === 'none' && !v.notify && /على بالي/.test(v.reply), 'second handoff not spammed: ' + v.reply);
 // بعد الإلغاء: المعلومات تبقى (ما يعاودش يسقسي على الولاية)
 SDG.drafts = {}; SDG.profiles = {}; orders = [];
 run('نحب S02 40 أسود وهران', { action: 'draft_order', order: { ...S02, wilaya: 'وهران', commune: 'الأسطو', name: 'حمداوي هواوي', phone: '0567983456' } });
@@ -254,6 +254,54 @@ v = run('شحال S02؟', { reply: 'S02 بـ 4,800 دج.', action: 'none' });
 check(v.reply === 'S02 بـ 4,800 دج.' && !v.guard, 'guard: correct price untouched');
 v = run('شحال 2 حبات S02 للمكتب؟', { reply: 'S02: 9,600 + 400 توصيل للمكتب = 10,000 دج.', action: 'none' });
 check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty totals untouched: ' + v.reply);
+
+// ===== مهارات "كيما الإنسان" =====
+{
+  orders = []; SDG.profiles = {}; SDG.handoffs = {}; SDG.drafts = {}; SDG.hist = {}; LANG = 'ar';
+  run('السلام', { reply: 'وعليكم السلام', action: 'none' });
+  run('عندكم S02 مقاس 42؟', { reply: 'كاين', action: 'none' });
+  let h = run('عندكم ضمان؟', { action: 'handoff', reason: 'ضمان', reply: '' });
+  check(/خليني نتأكد ونرجعلك/.test(h.reply) && !/المسؤول/.test(h.reply), 'human "I don\'t know": ' + h.reply);
+  check(/— ملخص —/.test(h.notify) && /💬 قبل/.test(h.notify) && /S02/i.test(h.notify), 'handoff summary in telegram: ' + h.notify);
+  SDG.handoffs = {};
+  MSG = { kind: 'text', emoji: false };
+  h = run('كاين؟', { reply: 'واه كاين 👍 مرحبا بيك 🙏 واش من مقاس؟ 😊', action: 'none' });
+  check((h.reply.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length === 1, 'max one emoji when customer uses none: ' + h.reply);
+  MSG = { kind: 'text', reaction: '👍', reaction_only: true };
+  h = run('(الزبون دار 👍)', { reply: 'يعطيك الصحة خويا، إذا حبيت تشوف موديلات أخرى راني هنا ونعاونك', action: 'none' });
+  check(h.reply === 'مرحبا بيك 🙏', 'reaction only → short reply: ' + h.reply);
+  MSG = { script: 'lat', words: 3, kind: 'text' };
+  STATE = { hist: { t: Date.now() - 3 * 864e5, x: ['salam'] }, profile: { name: 'عبد القادر بن علي', wilaya: 'وهران', commune: 'السانية', phone: '0555000000' } };
+  const nodesC = { '⚙️ الإعدادات': [{ json: { psid: 'P9', timezone: 'Africa/Algiers', state: STATE } }], '4. نص الرسالة': [{ json: { user_text: 'slm khoya kayen?', lang: 'ar', ...MSG } }],
+    'قراءة إعدادات المتجر': rows('Store'), 'قراءة المنتجات': rows('Products'), 'قراءة أسعار التوصيل': rows('Delivery'), 'قراءة الطلبيات': [{ json: {} }] };
+  const cc = new Function('$', '$input', ctxCode)((n) => ({ all: (b) => (b ? [] : nodesC[n]), first: () => nodesC[n][0] }), { all: () => [] })[0].json;
+  check(/عربيزي/.test(cc.context) && /طول الرد/.test(cc.context) && /رجع بعد 3 يوم/.test(cc.context) && /عبد/.test(cc.context) && /السانية/.test(cc.context), 'context: arabizi + short + returning customer');
+  MSG = {}; STATE = null;
+  // 4. نص الرسالة: 👍 على الملخص = واه، عربيزي، رد على رسالة
+  const SHIM = fs.readFileSync(path.join(__dirname, '../src/state_shim.js'), 'utf8');
+  const mt = (m3) => new Function('$', SHIM + fs.readFileSync(path.join(__dirname, '../src/msg_text.js'), 'utf8'))((n) => ({ first: () => ({ json: n === '3. نوع المحتوى' ? m3 : {} }), isExecuted: false }))[0].json;
+  let r = mt({ psid: 'P1', kind: 'text', text: '👍', reaction: '👍', reply_text: '📋 الطلبية تاعك: ... نأكدو؟', state: {} });
+  check(/^واه/.test(r.user_text) && !r.reaction_only, '👍 on summary = yes: ' + r.user_text);
+  r = mt({ psid: 'P1', kind: 'text', text: '❤️', reaction: '❤️', reply_text: 'مرحبا بيك خويا', state: {} });
+  check(r.reaction_only && /دار ❤️/.test(r.user_text), 'reaction on normal msg: ' + r.user_text);
+  r = mt({ psid: 'P1', kind: 'text', text: 'slm khoya chhal hadi', state: {} });
+  check(r.script === 'lat' && r.words === 4 && !r.emoji, 'arabizi detected: ' + JSON.stringify({ s: r.script, w: r.words }));
+  r = mt({ psid: 'P1', kind: 'text', text: 'Mohamed Ali', state: {} });
+  check(r.script === 'ar', 'plain latin name is not arabizi');
+  r = mt({ psid: 'P1', kind: 'text', text: 'هذي', reply_text: 'كاين الأبيض والكحل', state: {} });
+  check(/راهو يرد على رسالتك: «كاين الأبيض والكحل»/.test(r.user_text), 'swipe reply context: ' + r.user_text);
+  // 1. فرز الرسائل: echo بوت/إنسان/أوتوماتيكي، تفاعل، رد
+  const sp = (msgs) => new Function('$input', fs.readFileSync(path.join(__dirname, '../src/split_messages.js'), 'utf8'))({ all: () => [{ json: { body: { entry: [{ id: 'PG', messaging: msgs }] } } }] }).map((x) => x.json);
+  const o = sp([
+    { sender: { id: 'PG' }, recipient: { id: 'C1' }, message: { is_echo: true, mid: 'e1', text: 'سلام', metadata: 'bot' } },
+    { sender: { id: 'PG' }, recipient: { id: 'C1' }, message: { is_echo: true, mid: 'e2', text: 'واه كاين خويا', app_id: 263902037430900 } },
+    { sender: { id: 'PG' }, recipient: { id: 'C2' }, message: { is_echo: true, mid: 'e3', text: 'مرحبًا، نشكرك على تواصلك معنا.' } },
+    { sender: { id: 'C1' }, recipient: { id: 'PG' }, timestamp: 5, reaction: { mid: 'e1', action: 'react', emoji: '👍', reaction: 'like' } },
+    { sender: { id: 'C1' }, recipient: { id: 'PG' }, timestamp: 6, reaction: { mid: 'e1', action: 'react', emoji: '😡', reaction: 'angry' } },
+    { sender: { id: 'C1' }, recipient: { id: 'PG' }, message: { mid: 'm9', text: 'هذي', reply_to: { mid: 'e2' } } },
+  ]);
+  check(o.length === 4 && o[0].echo === 'bot' && o[1].echo === 'human' && o[1].psid === 'C1' && o[2].reaction === '👍' && o[2].reply_to === 'e1' && o[3].reply_to === 'e2', 'split: echoes/reactions/replies ' + JSON.stringify(o.map((x) => x.echo || x.reaction || x.reply_to)));
+}
 
 // 🎓 التدريب / 📚 الأسلوب / 🔁 المتابعة / 📞 قائمة الاتصال
 {
@@ -277,6 +325,12 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
     check(r3.ref_convs >= 50 && r3.enough && r3.convs === 0 && /بائع: /.test(r3.text) && /ثانياً/.test(r3.text) && !/أولاً/.test(r3.text), 'train_prep: reference convs alone are enough ' + r3.ref_convs);
     const refs = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/ref_convs.json'), 'utf8'));
     check(refs.every((c) => Array.isArray(c) && c.length >= 1 && c.every((l) => /^[زب]: /.test(l))) && !refs.flat().some((l) => /0[567]\d{8}|تخفيض\]/.test(l)), 'ref_convs: format ok, no phones/discount promises');
+  }
+  {
+    const convB = { participants: { data: [{ id: PAGE }, { id: 'u7' }] }, messages: { data: [
+      { id: 'b1', message: 'سنيكرز بـ 6,500 دج. نحطو الطلبية؟', from: { id: PAGE } }, { id: 'h1', message: 'واه خويا كاين، تجي تشوفها', from: { id: PAGE } }, { id: 'c1', message: 'شحال؟', from: { id: 'u7' } }] } };
+    const rb = new Function('$', '$input', code('train_prep.js'))((n) => ({ first: () => (n === '🎓 محادثات الصفحة' ? { json: { data: ['u1', 'u2', 'u3'].map(conv).concat([convB]) } } : undefined) }), { first: () => ({ json: { mids: ['b1'] } }) })[0].json;
+    check(rb.convs === 4 && rb.ai_convs === 0 && !/6,500/.test(rb.text) && /تجي تشوفها/.test(rb.text), 'train_prep: recorded bot msgs skipped, owner reply kept ' + JSON.stringify({ ...rb, text: '' }));
   }
   const g = { candidates: [{ content: { parts: [{ text: '```json\n' + JSON.stringify({ style: 'يسلم بـ«مرحبا بيك خويا» ويستعمل 🌹. السعر 4,800 دج.', phrases: ['مرحبا بيك خويا', 'عيطلي 0555123456'], faq: [{ q: 'شحال S02؟', a: 'بـ 4800 دج خويا' }, { q: 'توصلو لوهران؟', a: 'واه نوصلو لكل الولايات' }], avoid: ['حضرتك'] }) + '\n```' }] } }] };
   r = exec('train_save.js', { '🎓 تجهيز المحادثات': [{ json: { convs: 4, owner_msgs: 8 } }] }, [{ json: g }])[0].json;

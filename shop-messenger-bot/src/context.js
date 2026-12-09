@@ -35,7 +35,14 @@ const userText = str(msg.user_text) || '[رسالة بدون نص]';
 const lang = msg.lang === 'fr' ? 'fr' : 'ar';
 
 const lines = [];
-lines.push(lang === 'fr' ? '## لغة الرد: الزبون كتب بالفرنسية → جاوبو بالفرنسية البسيطة (حتى الأسئلة).' : '## لغة الرد: دارجة جزائرية بالحروف العربية (إلا إذا الزبون كان يهدر بالفرنسية في هذه المحادثة).');
+lines.push(lang === 'fr' ? '## لغة الرد: الزبون كتب بالفرنسية → جاوبو بالفرنسية البسيطة (حتى الأسئلة).'
+  : msg.script === 'lat' ? '## لغة الرد: الزبون كتب بالدارجة بالحروف اللاتينية (عربيزي) → جاوبو بنفس الطريقة: دارجة بالحروف اللاتينية كيما يكتبو الجزائريين (salam khoya, kayen, chhal, mlih, 3andna...). الأرقام والأسعار عادي.'
+  : '## لغة الرد: دارجة جزائرية بالحروف العربية (إلا إذا الزبون كان يهدر بالفرنسية في هذه المحادثة).');
+// نسق الزبون: كيما يهدرو معاك هدر (الطول والإيموجي)
+const nw = Number(msg.words) || 0;
+if (msg.reaction_only) lines.push('## الزبون دار تفاعل برك: جاوب بكلمة ولا جوج (مثلاً «🙏» ولا «مرحبا بيك»)، بلا أسئلة وبلا معلومات جديدة.');
+else if (nw && nw <= 4 && !/📋/u.test(str((cfg.state || {}).lastq))) lines.push(`## طول الرد: الزبون كتب ${nw} كلمات برك → جاوب قصير كيفو (جملة وحدة، ولا جوج إذا لازم معلومة).`);
+if (msg.kind === 'text' && !msg.emoji && !msg.reaction) lines.push('## الإيموجي: الزبون ما يستعملش الإيموجي → ما تستعملش ولا وحدة، ولا وحدة برك في الختام.');
 lines.push(`\n## معلومات المتجر`);
 lines.push(`- التاريخ والوقت الآن: ${now.date} ${now.time}`);
 for (const [k, v] of Object.entries(store)) if (v && !/telegram/i.test(k)) lines.push(`- ${k}: ${v}`);
@@ -53,13 +60,23 @@ for (const p of products) {
 lines.push(`\n## أسعار التوصيل (الولاية: للمكتب / للدار)`);
 lines.push(delivery.map((d) => `${d.code ? d.code + '-' : ''}${d.wilaya}: ${d.office ? fmtDA(d.office) : '—'} / ${d.home ? fmtDA(d.home) : '—'}`).join(' • '));
 lines.push(`\n## هذا الزبون`);
-if (last) lines.push(`- معروف من قبل: الاسم ${last.name || '?'}، الهاتف ${last.phone || '?'}، الولاية ${last.wilaya || '?'}، البلدية ${last.commune || '?'}`);
+const st0 = cfg.state || {};
+const prof = st0.profile || {};
+const known = last || (prof.name || prof.wilaya ? prof : null);
+if (known) lines.push(`- معروف من قبل: الاسم ${known.name || '?'}، الهاتف ${known.phone || '?'}، الولاية ${known.wilaya || '?'}، البلدية ${known.commune || '?'}`);
+// يتفكر الزبون من نهار لنهار: رجع بعد غياب → يسلم عليه كيما واحد يعرفو
+const lastSeen = Number((st0.hist || {}).t || st0.t || 0);
+if (known && lastSeen && Date.now() - lastSeen > 12 * 3600e3) {
+  const first = str(known.name).split(/\s+/)[0];
+  const days = Math.max(1, Math.round((Date.now() - lastSeen) / 864e5));
+  lines.push(`- رجع بعد ${days} يوم: سلّم عليه كيما واحد تعرفو${first ? ` وناديه باسمو (${first})` : ''}${known.wilaya ? `، وإذا حب يطلب اقترح عليه نفس المعلومات كيما المرة اللي فاتت (${known.wilaya}${known.commune ? '، ' + known.commune : ''}) بلا ما تعاود تسقسيه عليهم كامل` : ''}.`);
+}
 if (pending) lines.push(`- عندو طلبية تنتظر التأكيد ${pending.id}: ${pending.product} ${pending.size} ${pending.color} × ${pending.qty} = ${pending.total} دج (${pending.wilaya}، ${pending.dtype})`);
 const recent = myOrders.filter((o) => o.status !== ST.pending).slice(-3);
 for (const o of recent) lines.push(`- طلبية سابقة ${o.id} (${o.status}) ${o.created}: ${o.product} = ${o.total} دج`);
 if (!myOrders.length) lines.push('- زبون جديد، ما عندو حتى طلبية.');
 
 return [{ json: {
-  psid: cfg.psid, user_text: userText, lang, context: lines.join('\n'), now, store, products, delivery,
+  psid: cfg.psid, user_text: userText, lang, script: msg.script || 'ar', reaction_only: !!msg.reaction_only, context: lines.join('\n'), now, store, products, delivery,
   pending, last, my_orders: myOrders,
 } }];

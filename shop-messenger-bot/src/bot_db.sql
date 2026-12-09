@@ -7,6 +7,17 @@ CREATE TABLE IF NOT EXISTS bot_inbox (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS bot_inbox_psid_id ON bot_inbox (psid, id);
+-- كل رسالة خرجت من الصفحة: by = 'bot' (البوت) ولا 'human' (صاحب المتجر جاوب بيدو)
+-- نستعملوها باش: البوت يسكت كي يدخل صاحب المتجر، نعرفو على واش الزبون راهو يرد، والتدريب ما يتعلمش من ردود البوت
+CREATE TABLE IF NOT EXISTS bot_msgs (
+  mid text PRIMARY KEY,
+  psid text NOT NULL,
+  by text NOT NULL,
+  text text,
+  app text,
+  t timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bot_msgs_psid_t ON bot_msgs (psid, by, t);
 CREATE TABLE IF NOT EXISTS bot_state (
   psid text PRIMARY KEY,
   state jsonb NOT NULL DEFAULT '{}'::jsonb,
