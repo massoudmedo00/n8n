@@ -391,7 +391,12 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('استنى، بدل للمكتب', { action: 'none', reply: 'واش تحب تبدل؟' });
   check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && v.row['نوع_التوصيل'] === 'مكتب' && /^تمام، بدلتها: التوصيل للمكتب/.test(v.reply) && /📋/.test(v.reply), 'pending dtype change: ' + v.reply);
   v = run('صاي بصح بدل الولاية للجزائر', { action: 'none', reply: '' });
-  check(v.write === 'order' && v.row['الحالة'] !== 'مؤكدة' && v.row['الولاية'] === 'الجزائر' && /بدلتها: الجزائر/.test(v.reply), 'pending wilaya change not confirmed: ' + v.reply);
+  check(v.write === 'none' && /^تمام، بدلتها: الولاية الجزائر/.test(v.reply) && /بلدية في الجزائر/.test(v.reply) && !/بئر الجير|تم تأكيد/.test(v.reply), 'pending wilaya change: not confirmed, old commune dropped, asks new commune: ' + v.reply);
+  // البلدية/العنوان الجداد + ولاية قديمة منفية ("مشي تع وهران") → الولاية تبقى الجزائر
+  v = run('البلدية باب الزوار، العنوان حي 5 جويلية رقم 12 مشي تع وهران', { action: 'draft_order', reply: 'سمحلي خويا', order: { ...full, wilaya: 'وهران', commune: 'باب الزوار', address: 'حي 5 جويلية رقم 12' } });
+  check(v.write === 'order' && v.row['الولاية'] === 'الجزائر' && v.row['البلدية'] === 'باب الزوار' && /باب الزوار/.test(v.reply) && !/بدلتها: الولاية وهران/.test(v.reply), 'negated wilaya ignored + new location: ' + v.reply);
+  v = run('قداش الطوطال كامل؟', { action: 'draft_order', order: { ...full, wilaya: 'الجزائر', commune: 'باب الزوار', address: 'حي 5 جويلية رقم 12' } });
+  check(!/بدلتها/.test(v.reply) && /الجزائر/.test(v.reply), 'total question: no false change ack: ' + v.reply);
   v = run('بدل الرقم 0661234567', { action: 'none', reply: '' });
   check(v.write === 'order' && v.row['الهاتف'] === '0661234567' && /بدلتها: الهاتف 0661234567/.test(v.reply), 'pending phone change: ' + v.reply);
   v = run('واه', { action: 'none' });
@@ -400,5 +405,53 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(v.write === 'none' && /^تمام، بدلتها: التوصيل للدار/.test(v.reply) && /العنوان/.test(v.reply), 'modify dtype asks address: ' + v.reply);
   v = run('حي النور عمارة 5', { action: 'draft_order', order: { address: 'حي النور عمارة 5' } });
   check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && /التوصيل مكتب → دار/.test(v.row['ملاحظات']) && /✏️/.test(v.reply), 'modify confirmed dtype: ' + JSON.stringify(v.row) + ' | ' + v.reply);
+}
+// قاعدة عامة: الولاية تبدلت → البلدية والعنوان تاع الولاية القديمة يتنحاو (حتى كي المساعد يعاودهم)، وكي يعطيهم مع الولاية يتقبلو
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'office', name: 'أحمد بن يوسف', phone: '0555123456', commune: 'بئر الجير', address: '' };
+  let v = run('أحمد بن يوسف 0555123456 بئر الجير، مقاس 42 أبيض لوهران للمكتب', { action: 'draft_order', order: full });
+  check(v.write === 'order' && v.row['البلدية'] === 'بئر الجير', 'loc: first summary');
+  v = run('changez la wilaya pour Constantine svp', { action: 'draft_order', order: { ...full, wilaya: 'قسنطينة' } });
+  check(v.write === 'none' && !/بئر الجير/.test(v.reply) && /(بلدية|commune)/.test(v.reply), 'loc: french wilaya change drops old commune (AI echoes it): ' + v.reply);
+  v = run('بلدية الخروب', { action: 'none', reply: '' });
+  check(v.write === 'order' && v.row['الولاية'] === 'قسنطينة' && v.row['البلدية'] === 'الخروب', 'loc: new commune after reset, AI silent: ' + JSON.stringify(v.row));
+  v = run('لا ديرها لوهران بلدية السانية', { action: 'draft_order', order: { ...full, wilaya: 'وهران', commune: 'السانية' } });
+  check(v.write === 'order' && v.row['الولاية'] === 'وهران' && v.row['البلدية'] === 'السانية' && /الولاية وهران/.test(v.reply) && /البلدية السانية/.test(v.reply), 'loc: wilaya + commune in same message accepted: ' + v.reply);
+}
+// قاعدة عامة: الكلمة بعد النفي (ماشي/مشي/بلاصة/pas) ماهيش اختيار الزبون — توصيل، مقاس
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  let v = run('S03 بالأبيض مقاس 42 لوهران', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران' } });
+  v = run('للدار بلاصة المكتب', { action: 'none', reply: '' });
+  check(SDG.drafts[Object.keys(SDG.drafts)[0]].o.dtype === 'home', 'negation: home instead of office: ' + v.reply);
+  v = run('ماشي 42، 43', { action: 'none', reply: '' });
+  check(/المقاس 43/.test(v.reply), 'negation: size after ماشي: ' + v.reply);
+}
+// قاعدة عامة: ما نعاودوش نسقسيو على مقاس/لون قالو الزبون في رسالة قبل (حتى كي المساعد ينساه)
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  let v = run('سلام، عندكم صباط أبيض رجالي؟', { action: 'none', reply: 'كاين S03' });
+  v = run('مليح نديه، مقاس 42', { action: 'draft_order', order: { product: 'S03' } });
+  check(!/واش من لون/.test(v.reply) && /ولاية/.test(v.reply), 'colour from earlier message: ' + v.reply);
+  v = run('واش كاين مقاس 44؟', { action: 'none', reply: 'كاين' });
+  v = run('لوهران', { action: 'draft_order', order: { product: 'S03', wilaya: 'وهران' } });
+  check(/مقاس 42/.test(JSON.stringify(SDG.drafts)) || !/واش من مقاس/.test(v.reply), 'size question stays from saved draft: ' + v.reply);
+}
+// قاعدة عامة: المساعد جاوب وطلب معلومات والكود يسقسي حتى هو → سؤال واحد برك
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  let v = run('S03 بالأبيض مقاس 42', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض' } });
+  v = run('وهران، للمكتب. وقتاش توصل؟', { action: 'draft_order', reply: 'توصلك من 24 لـ 72 ساعة. عطينا اسمك الكامل ورقم هاتفك باش نكملو؟', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'office' } });
+  check(/24/.test(v.reply) && (v.reply.match(/اسم/g) || []).length === 1, 'no duplicated question: ' + v.reply);
+}
+// "صحيت / saha / يعطيك الصحة" = شكراً، ماشي تأكيد
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'office', name: 'أحمد بن يوسف', phone: '0555123456', commune: 'بئر الجير' };
+  let v = run('أحمد بن يوسف 0555123456 بئر الجير مقاس 42 أبيض لوهران للمكتب', { action: 'draft_order', order: full });
+  for (const th of ['صحيت', 'saha khouya', 'صحا']) { v = run(th, { action: 'none', reply: 'الله يسلمك' }); check(!(v.row && v.row['الحالة'] === 'مؤكدة'), 'thanks is not confirm: ' + th); }
+  v = run('صح أكدها', { action: 'none' });
+  check(v.row && v.row['الحالة'] === 'مؤكدة', 'real confirm still works');
 }
 console.log(`\n${ok} ✅  ${bad} ❌`);

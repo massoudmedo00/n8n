@@ -80,9 +80,13 @@ function numWords(t) {
     .replace(new RegExp(`(^|[^\\p{L}])(${T})(?:[- ]et[- ]un|[- ](${U}))?(?![\\p{L}])`, 'giu'), (m, a, d, u) => a + (val(d, NUM_T) + (u ? val(u, NUM_U) : /et.un/.test(m) ? 1 : 0)));
 }
 const userT = numWords(str(ctx.user_text).toLowerCase());
+// قاعدة عامة: الكلمة اللي جات بعد نفي/بدل (مشي تع وهران، ماشي للمكتب، بلاصة 42، pas à Oran) ماشي هي اللي حب الزبون → نحيوها قبل ما نقراو الولاية/التوصيل/المقاس/اللون
+const NEGW = /(^|[^\p{L}])(مشي|ماشي|ماشيش|ماهيش|ماهوش|موش|مش|بلاصة|بلاصت|بلاصت|عوض|عوّض|machi|mashi|pas|plutot que|au lieu de|instead of|not)\s+((?:تع|تاع|في|من|ل|à|a|au|de|du|en|la|le)\s+)?((?:سيدي|عين|برج|ام|أم|بني|sidi|ain|bordj|oum|beni|el)\s+)?[^\s،,.!؟?]+/giu;
+const posT = (x) => String(x).replace(NEGW, '$1 ');
+const userP = posT(userT);
 
 // المساعد يقول "تم التأكيد/الإلغاء" بلا ما يدير الإجراء → نصلّحو حسب حالة الطلبية الحقيقية
-const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|إيوه|اه|آه|واه|وه|يه|أكد|اكد|أكّد|اكّد|نأكد|ناكد|نأكدو|ناكدو|نأكّدو|أكدها|اكدها|أكّدها|أكدهالي|اكدهالي|نأكدها|ناكدها|كونفيرمي|كونفرمي|كونفيرماها|صحيت|صح|صحا|صحة|صاي|أكيد|اكيد|مريقل|مليح|خلاص|ماشي مشكل|ok|okay|oki|oui|ouais|ouai|wah|wih|ih|iyeh|eyh|ey|saha|sahit|sayi|say|cbon|c'?est bon|d'?accord|dakor|yes|yep|confirm\w*|valide[rz]?|go)(?![\p{L}])/iu;
+const YES = /(^|[^\p{L}])(نعم|ايه|إيه|ايوه|إيوه|اه|آه|واه|وه|يه|أكد|اكد|أكّد|اكّد|نأكد|ناكد|نأكدو|ناكدو|نأكّدو|أكدها|اكدها|أكّدها|أكدهالي|اكدهالي|نأكدها|ناكدها|كونفيرمي|كونفرمي|كونفيرماها|صح|صاي|أكيد|اكيد|مريقل|مليح|خلاص|ماشي مشكل|ok|okay|oki|oui|ouais|ouai|wah|wih|ih|iyeh|eyh|ey|sayi|say|cbon|c'?est bon|d'?accord|dakor|yes|yep|confirm\w*|valide[rz]?|go)(?![\p{L}])/iu;
 // "لا / ماشي / استنى" = ما يأكدش (بصح "ماشي مشكل" = موافق)
 const NO = /(^|[^\p{L}])(لا|لالا|لالة|لاّ|non|nn|no|nope|ماشي(?!\s*مشكل)|مانيش|ماناش|ما نحبش|منحبش|ما حبيتش|بلاش|حبس|استنى|اصبر|ستنى|attend\w*|pas encore)(?![\p{L}])/iu;
 const CHANGE = /بدل|بدّل|نبدل|غيّر|بدلها|change|modif|زيد|نقّص|نقص|بلاصة|بلاصت|عوض|عوّض/iu;
@@ -99,12 +103,14 @@ let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {};
 const drafts = SD.drafts || (SD.drafts = {});
 for (const k of Object.keys(drafts)) if (Date.now() - (drafts[k].t || 0) > 864e5) delete drafts[k];
 const saved = (drafts[ctx.psid] || {}).o || {};
+// الولاية تبدلت والزبون مازال ما عطاش البلدية/العنوان الجداد → الطلبية المعلقة القديمة ما تغلبش (البلدية والعنوان تاع الولاية القديمة ما يرجعوش)
+const withLoc = (p) => (p && str(saved.locw) ? { ...p, wilaya: saved.locw, commune: str(saved.commune), address: str(saved.address) } : p);
 // واش قال الزبون بصح (آخر رسائلو): باش ما نقبلوش مقاس ولا لون اخترعو المساعد
 const HIST = SD.hist || (SD.hist = {});
 for (const k of Object.keys(HIST)) if (Date.now() - (HIST[k].t || 0) > 864e5) delete HIST[k];
 const H = HIST[ctx.psid] || (HIST[ctx.psid] = { t: 0, x: [] });
 if (userT && H.x[H.x.length - 1] !== userT) H.x.push(userT.slice(0, 300));
-H.x = H.x.slice(-15); H.t = Date.now();
+if (H.x.length > 15) H.k = Math.max(0, (H.k || 0) - (H.x.length - 15)); H.x = H.x.slice(-15); H.t = Date.now();
 const histT = ' ' + H.x.join(' \n ').toLowerCase() + ' ';
 // ما نعاودوش "مرحبا بيك" في كل رسالة: الترحيب مرة وحدة في أول المحادثة
 if (H.x.length > 1 && !/سلام|صباح|مساء|salut|bonjour|bonsoir|slm|salam/i.test(userT)) {
@@ -127,13 +133,13 @@ function saidColor(c, txt = histT) {
 const TOTALQ = /طوطال|توتال|المجموع|الكل|en tout|total/i;
 const PRICEQ = /شحال|قداه|قداش|سومة|combien|prix/i;
 const oo = ai.order && typeof ai.order === 'object' ? ai.order : {};
-const base = ctx.pending || saved;
+const base = withLoc(ctx.pending) || saved;
 // واش قال الزبون في هذي الرسالة (من الكلام نيشان، ماشي غير من المساعد): نوع التوصيل، الولاية، الهاتف
 // قاعدة عامة: أي معلومة جديدة تخالف الطلبية الحالية = تبديل، نطبقوه ونقولولو "تمام بدلتها"
 const dNorm = (v) => (/office|مكتب|bureau|stop/i.test(str(v)) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(str(v)) ? 'home' : '');
 const SAID = {};
 {
-  const t = userT.replace(/^🎤\s*\([^)]*\):\s*/u, '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
+  const t = userP.replace(/^🎤\s*\([^)]*\):\s*/u, '').replace(/[٠-٩]/g, (c) => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
   if (/مكتب|bureau|stop ?desk/i.test(t)) SAID.dtype = 'office';
   else if (/(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(t)) SAID.dtype = 'home';
   const nt = ' ' + normAr(t) + ' ';
@@ -145,9 +151,17 @@ const SAID = {};
   if (ws.length === 1) SAID.wilaya = ws[0].wilaya;
   const ph = normPhone((t.match(/(?:\+?213|0)[\s.-]?[567](?:[\s.-]?\d){8}/) || [''])[0]);
   if (validPhone(ph)) SAID.phone = ph;
+  const cmS = userP.match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
+  if (cmS) SAID.commune = cmS[1];
 }
+{ // المقاس واللون اللي قالهم الزبون دُرك (للمنتج اللي راهو يطلب فيه)
+  const bp = findProduct(ctx.products, str(base.product)); const t = ' ' + userP + ' ';
+  if (bp) { const zs = bp.sizes.filter((z) => saidSize(z, t)); if (zs.length === 1) SAID.size = zs[0]; const cs = bp.colors.filter((c) => saidColor(c, t)); if (cs.length === 1) SAID.color = cs[0]; }
+}
+// المساعد ساعات ياخذ الحاجة اللي الزبون نفاها ("مشي تع وهران" → وهران): نحيوها
+{ const inc = (x, v) => normAr(x).includes(normAr(v)); ['wilaya', 'size', 'color', 'commune', 'delivery_type'].forEach((k) => { const v = str(oo[k]); if (v && inc(userT, v) && !inc(userP, v)) oo[k] = ''; }); }
 const sDiff = (k, b) => !!SAID[k] && (k === 'dtype' ? SAID[k] !== dNorm(b) : k === 'phone' ? SAID[k] !== normPhone(b) : normAr(SAID[k]) !== normAr(b));
-const saidChange = ['dtype', 'wilaya', 'phone'].some((k) => sDiff(k, base[k]));
+const saidChange = ['dtype', 'wilaya', 'phone', 'size', 'color', 'commune'].some((k) => sDiff(k, base[k]));
 // الملخص 📋 تبعث والزبون قال "نعم/ناكد/واه/صاي/ouais..." → نأكدو من الكود، ما نستناوش المساعد يفهمها
 {
   const body = userT.replace(/^🎤\s*\([^)]*\):\s*/u, '').trim();
@@ -232,8 +246,9 @@ if (FR) {
 
 // معلومات الطلبية: اللي قالها الزبون دُرك، وإلا اللي في الطلبية المعلقة، وإلا اللي نعرفوها من قبل
 const o = ai.order && typeof ai.order === 'object' ? ai.order : {};
-const prev = ctx.pending || saved;
+const prev = withLoc(ctx.pending) || saved;
 const known = ctx.last || PROFILES[ctx.psid] || {};
+const saidNow = (v) => { const n = normAr(str(v)).replace(/\s+/g, ' '); return n.length >= 2 && normAr(str(ctx.user_text)).replace(/\s+/g, ' ').includes(n.slice(0, 12)); };
 const pick = (k, pk) => str(o[k]) || str(prev[pk || k]) || '';
 
 let HINT = ''; // المجموع إذا الزبون سقسى عليه
@@ -245,7 +260,9 @@ const lastBot = str(((SD.lastq || {})[ctx.psid] || {}).q);
 function ask(text) {
   if (ACK) text = ACK + '\n' + text;
   if (HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) text = HINT + '\n' + text;
-  const aiAns = str(reply).replace(/\s+/g, ' ');
+  // المساعد جاوب وزاد سقسى/طلب معلومات (عطينا اسمك…) والكود يسقسي حتى هو → نخليو غير الجواب، السؤال يسقسيه الكود مرة وحدة
+  const REQ = /[؟?]|(^|[^\p{L}])(عطيني|عطينا|اعطيني|أعطيني|ابعثلي|بعثلي|ابعتلي|ارسل|أرسل|قولي|قولنا|اكتبلي|كتبلي|donne[zr]?|envoye[zr]?|indique[zr]?|pouvez-vous|merci de)(?![\p{L}])/iu;
+  const aiAns = str(reply).split(/(?<=[.!؟?\n])\s+/).filter((x) => !REQ.test(x)).join(' ').replace(/\s+/g, ' ').trim();
   // (ما ناخذوش جواب المساعد إذا فيه سعر ولا مجموع: الأسعار يحسبها الكود برك)
   if (asked && aiAns && !CONFIRM_CLAIM.test(aiAns) && !/\d\s*(دج|da|dinar|دينار)/i.test(aiAns) && !(HINT && (TOTALQ.test(userT) || PRICEQ.test(userT))) && normAr(aiAns) !== normAr(text) && !normAr(aiAns).includes(normAr(text).slice(0, 25))) text = aiAns + '\n' + text;
   else if (normAr(text) === normAr(lastBot)) text = L('باش نكملو الطلبية: ', 'Pour finaliser la commande : ') + text;
@@ -265,17 +282,19 @@ if (action === 'draft_order') {
   // المقاس واللون: نقبلوهم غير إذا الزبون قالهم بصح (ولا كانو في الطلبية من قبل)، المساعد ساعات يخترعهم
   const trusted = (v, k, said, list) => !!v && (list.length === 1 || v === str((ctx.pending || {})[k]) || v === str(saved[k]) || said(v));
   const cS = product ? product.sizes.find((x) => normAr(x) === normAr(pick('size'))) : '';
-  const ut = ' ' + userT + ' ';
+  const ut = ' ' + userP + ' ';
   const nowS = product ? product.sizes.filter((z) => saidSize(z, ut)) : [];
   const nowC = product ? product.colors.filter((c) => saidColor(c, ut)) : [];
   const keep = (k, list) => { const v = str((ctx.pending || {})[k]) || str(saved[k]); return list.find((x) => normAr(x) === normAr(v)) || ''; };
+  // ما نعاودوش نسقسيو على حاجة قالها الزبون من قبل (مثلاً "صباط أبيض" في أول رسالة): آخر رسالة فيها مقاس/لون واحد من المنتج
+  const fromHist = (list, said) => { const xs = H.x.slice(H.k || 0, -1); for (let i = xs.length - 1; i >= 0; i--) { const t = ' ' + posT(xs[i]) + ' '; const f = list.filter((v) => said(v, t)); if (f.length === 1) return f[0]; if (f.length > 1) return ''; } return ''; };
   // المساعد ساعات يبدّل المقاس (40 → 41): اللي قالو الزبون في هذي الرسالة هو اللي يغلب
-  const vSize = nowS.length === 1 ? nowS[0] : cS && trusted(cS, 'size', saidSize, product.sizes) ? cS : product ? keep('size', product.sizes) : '';
+  const vSize = nowS.length === 1 ? nowS[0] : cS && trusted(cS, 'size', saidSize, product.sizes) ? cS : product ? (keep('size', product.sizes) || (MODIFY ? '' : fromHist(product.sizes, saidSize))) : '';
   const cC = product ? product.colors.find((x) => normAr(x) === normAr(pick('color'))) : '';
-  const vColor = nowC.length === 1 ? nowC[0] : cC && trusted(cC, 'color', saidColor, product.colors) ? cC : (product && product.colors.length === 1 ? product.colors[0] : product ? keep('color', product.colors) : '');
+  const vColor = nowC.length === 1 ? nowC[0] : cC && trusted(cC, 'color', saidColor, product.colors) ? cC : (product && product.colors.length === 1 ? product.colors[0] : product ? (keep('color', product.colors) || (MODIFY ? '' : fromHist(product.colors, saidColor))) : '');
   const modOf = str(saved.mod_of);
   // "تمام بدلتها" لأي معلومة (مقاس، لون، كمية، ولاية، توصيل، اسم، هاتف، بلدية، عنوان) قالها الزبون دُرك وتخالف اللي كان
-  const was = ctx.pending || saved;
+  const was = prev;
   const CHG = [];
   const chg = (nv, ov, now, label, eq = (a, b) => normAr(a) === normAr(b)) => {
     if (!str(nv) || !now || !str(ov) || eq(str(nv), str(ov))) return;
@@ -283,12 +302,20 @@ if (action === 'draft_order') {
   };
   chg(vSize, was.size, nowS.includes(vSize), L(`المقاس ${vSize}`, `taille ${vSize}`));
   chg(vColor, was.color, nowC.includes(vColor), vColor);
+  const resolveW = (q) => { const n = /^\d{1,2}$/.test(String(q).trim()) ? Number(q) : wilayaCode(q); return str(q) ? (n ? ctx.delivery.find((d) => Number(d.code) === n) : findByName(ctx.delivery, 'wilaya', q)) || null : null; };
+  const wasW = resolveW(str(was.wilaya)); const nowW = resolveW(SAID.wilaya || str(o.wilaya));
+  const locReset = !!(wasW && nowW && wasW.wilaya !== nowW.wilaya);
+  const cmT = str(ctx.user_text).match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
+  const communeNow = cmT ? cmT[1] : saidNow(o.commune) ? str(o.commune) : '';
+  const addressNow = saidNow(o.address) ? str(o.address) : '';
   { // نحفظو اللي تجمّع حتى دُرك (يتمسح كي يوصل الملخص)
     const R = {}; ['product', 'qty', 'wilaya', 'name', 'phone', 'commune', 'address'].forEach((k) => { R[k] = pick(k); });
     R.size = vSize; R.color = vColor; if (modOf) R.mod_of = modOf;
+    if (SAID.wilaya) R.wilaya = SAID.wilaya;
+    if (locReset) { R.wilaya = nowW.wilaya; R.locw = nowW.wilaya; R.commune = communeNow; R.address = addressNow; } else if (str(saved.locw)) { R.locw = str(R.wilaya) || saved.locw; if (!str(o.commune) && !cmT) R.commune = str(saved.commune); if (!str(o.address)) R.address = str(saved.address); }
     const t = str(ctx.user_text); const cm0 = t.match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
-    if (!str(o.commune) && cm0) R.commune = cm0[1];
-    R.dtype = /مكتب|bureau|stop ?desk/i.test(t) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(t) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
+    if (!str(o.commune) && cm0 && !locReset) R.commune = cm0[1];
+    R.dtype = /مكتب|bureau|stop ?desk/i.test(posT(t)) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(posT(t)) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
     drafts[ctx.psid] = { t: Date.now(), o: R };
   }
   const avail = ctx.products.filter((p) => p.available).map((p) => p.name).join('، ');
@@ -299,7 +326,7 @@ if (action === 'draft_order') {
     const wq0 = SAID.wilaya || pick('wilaya') || known.wilaya || '';
     const n0 = /^\d{1,2}$/.test(String(wq0).trim()) ? Number(wq0) : wilayaCode(wq0);
     const w0 = n0 ? ctx.delivery.find((d) => Number(d.code) === n0) : findByName(ctx.delivery, 'wilaya', wq0);
-    const t0 = /مكتب|bureau|stop ?desk/i.test(userT) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userT) ? 'home' : (str(prev.dtype) || str(o.delivery_type) || str((drafts[ctx.psid] || {}).o?.dtype));
+    const t0 = /مكتب|bureau|stop ?desk/i.test(userP) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userP) ? 'home' : (str(prev.dtype) || str(o.delivery_type) || str((drafts[ctx.psid] || {}).o?.dtype));
     const d0 = /office|مكتب/.test(t0) ? 'office' : /home|دار/.test(t0) ? 'home' : '';
     const q0 = parseInt(String(o.qty ?? prev.qty ?? 1).replace(/\D/g, ''), 10) || 1;
     const dp0 = w0 && d0 ? (d0 === 'office' ? w0.office : w0.home) : 0;
@@ -333,9 +360,9 @@ if (action === 'draft_order') {
   const wNum = /^\d{1,2}$/.test(String(wq).trim()) ? Number(wq) : wilayaCode(wq);
   const w = wNum ? ctx.delivery.find((d) => Number(d.code) === wNum) : findByName(ctx.delivery, 'wilaya', wq);
   if (!w) return ask(L('لأي ولاية نبعثولك الطلبية؟', 'Dans quelle wilaya doit-on livrer ?'));
-  chg(w.wilaya, was.wilaya, !!(SAID.wilaya || str(o.wilaya)), w.wilaya);
+  chg(w.wilaya, was.wilaya, !!(SAID.wilaya || saidNow(o.wilaya) || locReset), L(`الولاية ${w.wilaya}`, `wilaya ${w.wilaya}`));
   // نوع التوصيل: الزبون يقرر؛ إذا ما ذكرهش في هذه الرسالة نخليو اللي اختارو من قبل (المساعد ساعات يبدلو وحدو)
-  const dts = /مكتب|bureau|stop ?desk/i.test(userT) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userT) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
+  const dts = /مكتب|bureau|stop ?desk/i.test(userP) ? 'office' : /(^|[^\p{L}])(لل|ل|ال|في\s?ال)?(دار|بيت|منزل)(?![\p{L}])|domicile|maison/iu.test(userP) ? 'home' : (str(prev.dtype) || str(o.delivery_type));
   const dt = /office|مكتب|bureau|stop/i.test(dts) ? 'office' : /home|دار|domicile|منزل|بيت|maison/i.test(dts) ? 'home' : '';
   if (!dt) return ask(L(`التوصيل لـ${w.wilaya}: للمكتب ${fmtDA(w.office)} دج، وللدار ${fmtDA(w.home)} دج. واش تحب؟`, `Livraison ${w.wilaya} : au bureau ${fmtDA(w.office)} DA, à domicile ${fmtDA(w.home)} DA. Vous préférez ?`));
   const dprice = dt === 'office' ? w.office : w.home;
@@ -349,10 +376,11 @@ if (action === 'draft_order') {
   if (!validPhone(phone)) return ask(L('عطيني رقم الهاتف من فضلك (مثلاً 0555123456) باش يعيطلك الموزّع.', 'Votre numéro de téléphone svp (ex. 0555123456) pour que le livreur vous appelle.'));
   const cm = str(ctx.user_text).match(/(?:بلدية|commune(?:\s+de)?)\s+([^\s،,.؟?!]+(?:\s+[^\s،,.؟?!\d]+)?)/i);
   chg(phone, normPhone(was.phone), !!(SAID.phone || str(o.phone)), L(`الهاتف ${phone}`, `tél ${phone}`), (a, b) => normPhone(a) === normPhone(b));
-  const commune = str(o.commune) || (cm ? cm[1] : '') || prev.commune || known.commune || '';
-  if (!commune) return ask(L('في أي بلدية؟', 'Dans quelle commune ?'));
+  const sameW = (x) => !str(x.wilaya) || !!resolveW(str(x.wilaya)) && resolveW(str(x.wilaya)).wilaya === w.wilaya;
+  const commune = (locReset || (str(saved.locw) && !str(saved.commune))) ? communeNow : (str(o.commune) || (cm ? cm[1] : '') || prev.commune || (sameW(known) ? known.commune : '') || '');
+  if (!commune) return ask(L(`في أي بلدية في ${w.wilaya}؟`, `Dans quelle commune (${w.wilaya}) ?`));
   chg(commune, was.commune, !!(str(o.commune) || cm), L(`البلدية ${commune}`, `commune ${commune}`));
-  const address = str(o.address) || prev.address || '';
+  const address = (locReset || (str(saved.locw) && !str(saved.address))) ? addressNow : (str(o.address) || prev.address || '');
   chg(address, was.address, !!str(o.address), L(`العنوان ${address}`, `adresse ${address}`));
   if (dt === 'home' && address.length < 4) return ask(L('عطيني العنوان باش يوصلك الموزّع للدار (الحي، الشارع…)', 'Votre adresse pour la livraison à domicile (quartier, rue…) svp'));
 
@@ -393,7 +421,7 @@ if (action === 'confirm_order') {
     return ask(L('ما عندكش طلبية تستنى التأكيد. واش حاب تطلب؟', 'Vous n\'avez pas de commande en attente. Que souhaitez-vous commander ?'));
   }
   out.action = 'confirm_order';
-  out.write = 'order';
+  out.write = 'order'; H.k = H.x.length;
   out.row = { [COL.id]: p.id, [COL.status]: ST.confirmed };
   const isMod = /تعديل/.test(str(p.notes));
   out.reply = L(`✅ تم تأكيد ${isMod ? 'التعديل على ' : ''}الطلبية رقم ${p.id}\nتوصلك في ${DTIME}. يعطيك الصحة 🙏`, `✅ Commande ${p.id} confirmée\nLivraison sous ${DTIME}. Merci 🙏`);
