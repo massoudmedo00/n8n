@@ -668,6 +668,8 @@ const SHIFT = ['رد: عطل تقني', '5. تجهيز السياق', '6. الم
   'صورة المنتج؟', '11. إرسال صورة المنتج', 'رد صوتي؟', '🔊 مهمة الصوت', '🔊 صوت في الخلفية', '🔊 تحويل الرد لصوت', '🔊 ملف الصوت', '🔊 WAV', '🔊 إرسال الصوت', 'إشعار التاجر؟', '🔔 إشعار التاجر (تيليغرام)'];
 for (const n of nodes) if (SHIFT.includes(n.name)) n.position = [n.position[0] + 1320, n.position[1] + 320];
 const rd = nodes.find((n) => n.name === 'رد: عطل تقني'); rd.position = [2420, 860];
+// ترتيب الكانفا (template/layout.json): كل مرحلة في سطر، كل تريغر في بلوك وحدو
+try { const LAY = JSON.parse(fs.readFileSync(path.join(__dirname, 'template', 'layout.json'), 'utf8')); for (const n of nodes) if (LAY[n.name]) n.position = LAY[n.name]; } catch (e) { /* بلا ترتيب */ }
 
 const workflow = {
   name: 'بوت المتجر — مسنجر + Google Sheets', nodes, connections, pinData: {},
