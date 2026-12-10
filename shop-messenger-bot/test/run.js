@@ -378,4 +378,27 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
   check(v.write === 'order' && v.row['رقم_الطلبية'] !== id0, 'second order is new');
 }
+// قاعدة عامة: أي تبديل (توصيل، ولاية، هاتف…) يتفهم من الكلام حتى إذا المساعد ما رجع والو، ويتقال "تمام بدلتها"
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home', name: 'أحمد بن يوسف', phone: '0555123456', commune: 'بئر الجير', address: 'حي النور عمارة 5' };
+  let v = run('بالأبيض مقاس 42 لوهران للدار', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home' } });
+  v = run('استنى، بدل التوصيل للمكتب خير', { action: 'none', reply: '' });
+  check(/^تمام، بدلتها: التوصيل للمكتب/.test(v.reply), 'ack dtype change while collecting (AI silent): ' + v.reply);
+  v = run('ديرها للدار', { action: 'none', reply: '' });
+  v = run('أحمد بن يوسف 0555123456 بئر الجير حي النور عمارة 5', { action: 'draft_order', order: full });
+  const id0 = v.row['رقم_الطلبية'];
+  v = run('استنى، بدل للمكتب', { action: 'none', reply: 'واش تحب تبدل؟' });
+  check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && v.row['نوع_التوصيل'] === 'مكتب' && /^تمام، بدلتها: التوصيل للمكتب/.test(v.reply) && /📋/.test(v.reply), 'pending dtype change: ' + v.reply);
+  v = run('صاي بصح بدل الولاية للجزائر', { action: 'none', reply: '' });
+  check(v.write === 'order' && v.row['الحالة'] !== 'مؤكدة' && v.row['الولاية'] === 'الجزائر' && /بدلتها: الجزائر/.test(v.reply), 'pending wilaya change not confirmed: ' + v.reply);
+  v = run('بدل الرقم 0661234567', { action: 'none', reply: '' });
+  check(v.write === 'order' && v.row['الهاتف'] === '0661234567' && /بدلتها: الهاتف 0661234567/.test(v.reply), 'pending phone change: ' + v.reply);
+  v = run('واه', { action: 'none' });
+  check(v.row && v.row['الحالة'] === 'مؤكدة', 'confirm after changes');
+  v = run('بدل التوصيل للدار', { action: 'none', reply: '' });
+  check(v.write === 'none' && /^تمام، بدلتها: التوصيل للدار/.test(v.reply) && /العنوان/.test(v.reply), 'modify dtype asks address: ' + v.reply);
+  v = run('حي النور عمارة 5', { action: 'draft_order', order: { address: 'حي النور عمارة 5' } });
+  check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && /التوصيل مكتب → دار/.test(v.row['ملاحظات']) && /✏️/.test(v.reply), 'modify confirmed dtype: ' + JSON.stringify(v.row) + ' | ' + v.reply);
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);
