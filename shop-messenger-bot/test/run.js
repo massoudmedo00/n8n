@@ -19,6 +19,7 @@ function run(text, aiOut, rawOut) {
   if (!c.length) return null;
   nodes['5. تجهيز السياق'] = c;
   const v0 = new Function('$', '$input', '$getWorkflowStaticData', valCode)($, { first: () => ({ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }) }, gsd)[0].json;
+  nodes['6. المساعد الذكي'] = [{ json: { output: rawOut !== undefined ? rawOut : JSON.stringify(aiOut) } }];
   const v = new Function('$', '$input', guardCode)($, { first: () => ({ json: v0 }) })[0].json;
   if (v.write === 'order') { const i = orders.findIndex((o) => o['رقم_الطلبية'] === v.row['رقم_الطلبية']); if (i >= 0) Object.assign(orders[i], v.row); else orders.push({ ...v.row }); }
   return v;
@@ -393,6 +394,29 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(v.write === 'none' && /التبديل/.test(v.reply), 'exchange question is not a modification: ' + v.reply);
   v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
   check(v.write === 'order' && v.row['رقم_الطلبية'] !== id0, 'second order is new');
+}
+// الزبون اعترض على الملخص (راك غالط/ماشي هكا/c'est faux) والمساعد سقسى توضيح بلا ما يبدل والو → ما نعاودوش نفس الملخص
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '43', color: 'بني', wilaya: 'وهران', delivery_type: 'office', name: 'سمير بن علي', phone: '0555123456', commune: 'باب الزوار', address: '' };
+  let v = run('سمير بن علي 0555123456 وهران باب الزوار للمكتب بني 43', { action: 'draft_order', order: full });
+  check(/📋/.test(v.reply), 'objection setup: summary shown');
+  for (const [txt, q, ord] of [
+    ['راك غالط كيفاه وهران و باب زوار', 'سمحلي خويا، وين نبعثوهالك بالضبط: وهران ولا الجزائر العاصمة؟', { ...full, wilaya: '', commune: '' }],
+    ["non c'est faux, Bab Ezzouar c'est pas Oran", 'سمحلي، وهران ولا الجزائر؟', { ...full, wilaya: '' }],
+    ['ghalet khouya machi hakka', 'سمحلي خويا، واش لازم نصلحو في الطلبية؟', full],
+    ['🎤 (رسالة صوتية من الزبون): ماشي هكا خويا', 'سمحلي، واش نبدلو؟', { ...full, commune: '' }],
+  ]) {
+    v = run(txt, { action: 'draft_order', reply: q, order: ord });
+    check(v.write === 'none' && !/📋/.test(v.reply) && v.reply === q, 'objection → AI clarifying question, no repeated summary [' + txt + ']: ' + v.reply);
+  }
+  // تبديل حقيقي يبقى يعطي ملخص جديد
+  v = run('بدل الولاية للجزائر', { action: 'draft_order', reply: 'تمام؟', order: { ...full, wilaya: 'الجزائر' } });
+  check(/بدلتها: الولاية الجزائر/.test(v.reply) && /بلدية في الجزائر/.test(v.reply), 'real change after objection is applied (asks new commune): ' + v.reply);
+  v = run('باب الزوار', { action: 'draft_order', reply: 'صحيت؟', order: { ...full, wilaya: 'الجزائر' } });
+  check(v.write === 'order' && v.row['الولاية'] === 'الجزائر' && /📋/.test(v.reply), 'new summary after fix: ' + v.reply);
+  v = run('شحال الطوطال؟', { action: 'draft_order', reply: 'واش؟', order: { ...full, wilaya: 'الجزائر' } });
+  check(/📋/.test(v.reply) && /6,900/.test(v.reply), 'total question still shows summary: ' + v.reply);
 }
 // قاعدة عامة: أي تبديل (توصيل، ولاية، هاتف…) يتفهم من الكلام حتى إذا المساعد ما رجع والو، ويتقال "تمام بدلتها"
 {

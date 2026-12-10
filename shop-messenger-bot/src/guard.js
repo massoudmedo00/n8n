@@ -67,6 +67,25 @@ function guardReply(t) {
   return res || L('سمحلي، خليني نتأكدلك من هذي المعلومة 🙏 واش تحب تعرف بالضبط؟', 'Je vérifie cette information pour vous 🙏 Que souhaitez-vous savoir exactement ?');
 }
 let reply = str(v7.reply);
+// الزبون اعترض على الملخص (راك غالط، كيفاه، c'est faux…) والمساعد سقسى توضيح بلا ما يتبدّل حتى حاجة في الطلبية
+// → ما نعاودوش نفس الملخص 📋 (كان يبان كلي البوت ما سمعش)، نبعثو سؤال المساعد
+let OBJ = null;
+{
+  const P = ctx.pending; const R = v7.row || {};
+  let aiR = '';
+  try {
+    const raw = String(($('6. المساعد الذكي').first().json || {}).output || '');
+    const m = raw.replace(/```(?:json)?/gi, '').match(/\{[\s\S]*\}/);
+    aiR = str(m ? (JSON.parse(m[0]) || {}).reply : '');
+  } catch (e) { aiR = ''; }
+  const ut = str(ctx.user_text);
+  const K = { 'الزبون': 'name', 'الولاية': 'wilaya', 'البلدية': 'commune', 'العنوان': 'address', 'نوع_التوصيل': 'dtype', 'المقاس': 'size', 'اللون': 'color', 'الكمية': 'qty', 'المجموع': 'total' };
+  const digits = (x) => str(x).replace(/\D/g, '').replace(/^213/, '0');
+  const same = P && Object.keys(K).every((c) => normAr(str(R[c])) === normAr(str(P[K[c]]))) && digits(R['الهاتف']) === digits(P.phone) && normAr(str(R['المنتج'])) === normAr(str(P.product));
+  if (P && v7.action === 'draft_order' && v7.write === 'order' && /^📋/u.test(reply) && same && /[؟?]/.test(aiR) && !/📋|\d\s*(دج|da)/i.test(aiR)
+    && !/طوطال|توتال|المجموع|الكل|en tout|total|شحال|قداه|قداش|سومة|combien|prix|ملخص|résumé|recap/i.test(ut)) OBJ = aiR;
+}
+if (OBJ) return [{ json: { ...v7, action: 'none', write: 'none', row: undefined, image_url: '', reply: guardReply(OBJ), notify: '', guard: ['objection: no repeated summary'] } }];
 // الملخص 📋 والتأكيد ✅ يحسبهم الكود من الجدول: ما نمسوهمش
 const coded = /📋|✅/u.test(reply);
 if (reply && !coded) reply = guardReply(reply);
