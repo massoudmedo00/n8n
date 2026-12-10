@@ -1,0 +1,11 @@
+const fs=require('fs');const wf=JSON.parse(fs.readFileSync(process.argv[2],'utf8')).workflow;
+const E=[];for(const [s,t] of Object.entries(wf.connections)) for(const [ty,arr] of Object.entries(t)) (arr||[]).forEach(l=>(l||[]).forEach(c=>E.push([s,c.node,ty])));
+const trig=new Set(wf.nodes.filter(n=>/trigger|n8n-nodes-base.webhook$/i.test(n.type)).map(n=>n.name));
+global.check=(g)=>{const S=new Set(g);const r=[];g.forEach(n=>{if(trig.has(n))r.push('trigger '+n)});
+ const inT=new Set(E.filter(e=>!S.has(e[0])&&S.has(e[1])).map(e=>e[1]));
+ const outS=new Set(E.filter(e=>S.has(e[0])&&!S.has(e[1])).map(e=>e[0]));
+ if(inT.size>1)r.push('entries '+[...inT]); if(outS.size>1)r.push('exits '+[...outS]);
+ outS.forEach(o=>{if(E.some(e=>e[0]===o&&S.has(e[1])&&e[2]==='main'))r.push('nonleaf exit '+o)});
+ return r;};
+global.E=E;
+const G=JSON.parse(fs.readFileSync('groups.json'));for(const g of G) console.log(g.name, JSON.stringify(check(g.nodeNames)));
