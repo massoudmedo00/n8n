@@ -371,7 +371,7 @@ add('🔊 تحويل الرد لصوت', 'n8n-nodes-base.httpRequest', 4.2, [398
   method: 'POST', url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent',
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi',
   sendBody: true, specifyBody: 'json',
-  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) }}`,
+  jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } } } }) }}`,
   options: { timeout: 120000 },
 }, { credentials: GEM_CRED, onError: 'continueRegularOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 });
 // الصوت ياخذ ~1 دقيقة: ما نبعثوهش إذا المحادثة فاتت (الزبون بعث حاجة جديدة، البوت ولا صاحب المتجر جاوب، ولا طوّل بزاف)
