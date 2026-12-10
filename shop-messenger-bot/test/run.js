@@ -450,6 +450,55 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('قلتلك ماشي هكا', AI('سمحلي؟'));
   check(v.write !== 'handoff', 'already handed off recently: no second handoff');
 }
+// تذمّر/ضجر الزبون (مشكل معاك، بروبلام، شكون قالك، ما سقسيتنيش...) مرتين ورا بعض → تحويل؛ «ماكاش مشكل» ماشي اعتراض
+{
+  const reset = () => { orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k]; };
+  const AI = (reply) => ({ action: 'none', reply });
+  for (const [a, b] of [['والله مشكل معاك', 'بروبلام يا خويا'], ['مسقسيتنيش قع على مقاس و لون', 'شكون قالك نلبس 43'], ['problème avec toi', "qui t'a dit 43"], ['ma tfhamch', 'sma3 mli7 9otlek']]) {
+    reset();
+    run('سلام، عندكم سنيكرز؟', AI('واه كاين. واش من مقاس؟'));
+    run(a, AI('سمحلي خويا؟'));
+    const v = run(b, AI('سمحلي؟'));
+    check(v.write === 'handoff', 'frustration twice → handoff [' + b + ']: ' + v.reply);
+  }
+  for (const t of ['ماكاش مشكل خويا', 'pas de problème', 'حتى مشكل']) {
+    reset();
+    run('راك غالط', AI('سمحلي، واش تحب؟'));
+    const v = run(t, AI('مليح، واش من مقاس؟'));
+    check(v.write !== 'handoff', 'no-problem phrase is not an objection [' + t + ']');
+  }
+}
+// «واه» على سؤال فيه زوج خيارات ما يأكدش الطلبية؛ «واه» على «نأكدو الطلبية؟» يأكد
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '43', color: 'بني', wilaya: 'وهران', delivery_type: 'office', name: 'سمير بن علي', phone: '0555123456', commune: 'السانيا', address: '' };
+  let v = run('سنيكرز جلد بني 43 وهران السانيا للمكتب سمير بن علي 0555123456', { action: 'draft_order', order: full });
+  const id0 = v.row && v.row['رقم_الطلبية'];
+  for (const [yes, q] of [['واه', 'معليش خويا، سامحني. نحطوهولك بني مقاس 44 ولا تحب نشوفلك موديل واحد آخر بالأبيض؟'], ['ok', 'تحب البني ولا الأسود؟'], ['oui', 'Bureau ou domicile ?'], ['wah', 'S03 wla S05?'], ['صاي 👍', 'نخليه 43 وإلا نبدلو 44؟']]) {
+    MSG = { last_q: q };
+    v = run(yes, { action: 'confirm_order', reply: '' });
+    check(v.write !== 'order' && v.action !== 'confirm_order' && /بالضبط|exactement/.test(v.reply), 'bare yes to either/or question → no confirm [' + yes + ' / ' + q + ']: ' + v.reply);
+    check(orders.find((o) => o['رقم_الطلبية'] === id0)['الحالة'] !== 'مؤكدة', 'order still not confirmed');
+  }
+  MSG = { last_q: 'نأكدو الطلبية؟' };
+  v = run('واه', { action: 'confirm_order', reply: '' });
+  check(v.action === 'confirm_order', 'yes to confirm question still confirms: ' + v.reply);
+}
+// الزبون طلب يشوف الموديلات وسط طلبية → نوريو، الطلبية ما تتبدلش
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '43', color: 'بني', wilaya: 'وهران', delivery_type: 'office', name: 'سمير بن علي', phone: '0555123456', commune: 'السانيا', address: '' };
+  let v = run('سنيكرز جلد بني 43 وهران السانيا للمكتب سمير بن علي 0555123456', { action: 'draft_order', order: full });
+  const id0 = v.row && v.row['رقم_الطلبية'];
+  for (const t of ['ولا بعثلي كامل لي موديل نشوفهم و نقولك', 'زيد بعث', 'وريني واش عندكم', 'montre-moi les autres modèles', 'b3atli tsawer']) {
+    v = run(t, { action: 'none', reply: 'هاو صباط كلاسيك جلد 👇', order: { ...full, product: 'S05 صباط كلاسيك جلد', color: 'بني' }, show_product: 'S05 صباط كلاسيك جلد' });
+    check(v.write === 'none' && !/📋|✏️/.test(v.reply), 'browse request mid-order → no order change [' + t + ']: ' + v.reply);
+  }
+  check(orders.find((o) => o['رقم_الطلبية'] === id0)['المنتج'].includes('S03'), 'order product unchanged after browsing');
+  // تبديل صريح مازال يخدم
+  v = run('بدلها 44', { action: 'draft_order', order: { ...full, size: '44' } });
+  check(v.write === 'order' && /44/.test(v.reply), 'explicit change still applies: ' + v.reply);
+}
 // الزبون اعترض على الملخص (راك غالط/ماشي هكا/c'est faux) والمساعد سقسى توضيح بلا ما يبدل والو → ما نعاودوش نفس الملخص
 {
   orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];

@@ -104,13 +104,37 @@ let msg = {}; try { msg = $('4. نص الرسالة').first().json || {}; } catc
     GUARD.push('voice_unclear');
   }
 }
+// ===== ما نبدّلوش الطلبية ولا نأكدوها بلا ما نكونو متأكدين =====
+{
+  let aiA = ''; let aiR2 = '';
+  try { const raw = String(($('6. المساعد الذكي').first().json || {}).output || ''); const m = raw.replace(/```(?:json)?/gi, '').match(/\{[\s\S]*\}/); const o = m ? JSON.parse(m[0]) || {} : {}; aiA = str(o.action); aiR2 = str(o.reply); } catch (e) { aiA = ''; }
+  const ut1 = String(ctx.user_text || '').replace(/^🎤\s*\([^)]*\):\s*/u, '').trim();
+  const lastQ = String(msg.last_q || ((msg.state || {}).lastq) || '');
+  const keepDraft = () => { if (v7.state && msg.state) v7.state = { ...v7.state, draft: msg.state.draft || null }; };
+  // 1) «واه/صاي/ok» على سؤال فيه زوج خيارات («بني 44 ولا موديل آخر بالأبيض؟») → ما نعرفوش واش اختار: نسقسيو، ما نأكدوش
+  const BARE_YES = /^(واه|وah|ايه|إيه|ايوا|إيوه|نعم|صاي|ساي|صحيت|مليح|اوكي|أوكي|ok|okay|oui|ouais|wah|wa?ih|eyh|sah|d'?accord|dac|c'?est\s*bon|يه|هيه)[\s!.،,👍🙏]*$/iu;
+  const ALT = /\s(ولا|وإلا|والا|wla|wela|ou|or)\s/iu;
+  const ASKCONF = /نأكد|ناكد|تأكد|تاكد|نأكدو|نكونفيرمي|confirm/iu;
+  if (v7.action === 'confirm_order' && BARE_YES.test(ut1) && ALT.test(lastQ) && !ASKCONF.test(lastQ) && !/^📋|^✏️/u.test(lastQ)) {
+    reply = L('سمحلي خويا، باش ما نغلطكش 🙏 قولي بالضبط واش تختار: ', 'Pour ne pas me tromper 🙏 dites-moi exactement votre choix : ') + lastQ.replace(/^(سمحلي|معليش|حقك علينا)[^،,.]*[،,.]\s*/u, '');
+    v7.action = 'none'; v7.write = 'none'; v7.row = undefined; v7.notify = ''; keepDraft();
+    GUARD.push('ambiguous_yes: not confirmed');
+  }
+  // 2) الزبون طلب يشوف السلعة («بعثلي كامل الموديلات»، «زيد بعث»، «montre-moi») والمساعد ما طلبش تبديل → نوريو برك، ما نمسوش الطلبية
+  const BROWSE = /(كامل|قاع|ga3|tous|toutes)\s*(لي|ال|les)?\s*(موديل|موديلات|السلعة|سلعة|المنتجات|الصبابط|صباط|modèles?|produits|articles)|زيد\s*(بعث|ابعث|ورّي|وري|صور)|ورّيني|وريني|نشوفهم|نشوف\s*(الموديلات|السلعة|واش\s*عندك)|بعث(لي)?\s*(صور|تصاور|الموديلات|موديلات|لي\s*موديل)|واش\s*(عندكم|كاين)\s*(من\s*)?(موديل|موديلات|سلعة)|montre|envoie[\s-]*(moi)?\s*(les\s*)?(photos?|modèles?)|autres\s*modèles|wrini|warini|b3atli\s*(tsawer|les)/iu;
+  if (aiA === 'none' && v7.write === 'order' && v7.action === 'draft_order' && BROWSE.test(ut1)) {
+    reply = guardReply(aiR2) || L('هاو، شوف واش يعجبك وقولي 👇', 'Voilà, dites-moi ce qui vous plaît 👇');
+    v7.action = 'none'; v7.write = 'none'; v7.row = undefined; v7.notify = ''; keepDraft();
+    GUARD.push('browse: order unchanged');
+  }
+}
 // ما فهمش مرتين ورا بعض (الزبون قال «راك غالط/ما فهمتنيش/قلتلك»، ولا البوت قال «ما فهمتكش») → يحبس ويبعث للتاجر
 // كيما بياع حقيقي: كي ما يكونش متأكد ما يكمّلش يخمّن، يعيط لصاحب الحانوت
 let st7 = v7.state || null; let act = v7.action; let write = v7.write; let row = v7.row;
 {
-  const OBJ_RE = /غالط|غلطت|ما\s*فهمت(ني|نيش|يني|ينيش)|مافهمت(ني|نيش)|ما\s*راك(ش)?\s*فاهم|ماراكش\s*فاهم|ماشي\s*(هكا|هكذا|هذا|هاذا|هادا|هاذي|هادي|واش\s*قلت)|مشي\s*(هكا|هذا|هادا)|قلت\s*لك|قتلك|قلتلك|قلتهالك|عاودتهالك|واش\s*بيك|راك\s*تخلط|c'?est\s*faux|pas\s*(ça|ca)\b|tu\s*(ne\s*)?comprends?\s*pas|t'?as\s*pas\s*compris|n'?importe\s*quoi|ghalet|ghalt|ma\s*fhamt(ni|nich)|mafhamtnich|machi\s*(haka|hka|hadi|hada)|9otlek|9oltlek|goultlek|9ottlek/iu;
+  const OBJ_RE = /غالط|غلطت|ما\s*فهمت(ني|نيش|يني|ينيش)|مافهمت(ني|نيش)|ما\s*راك(ش)?\s*فاهم|ماراكش\s*فاهم|ماشي\s*(هكا|هكذا|هذا|هاذا|هادا|هاذي|هادي|واش\s*قلت)|مشي\s*(هكا|هذا|هادا)|قلت\s*لك|قتلك|قلتلك|قلتهالك|عاودتهالك|واش\s*بيك|راك\s*تخلط|c'?est\s*faux|pas\s*(ça|ca)\b|tu\s*(ne\s*)?comprends?\s*pas|t'?as\s*pas\s*compris|n'?importe\s*quoi|ghalet|ghalt|ma\s*fhamt(ni|nich)|mafhamtnich|machi\s*(haka|hka|hadi|hada)|9otlek|9oltlek|goultlek|9ottlek|مشكل\s*معاك|مشكلة\s*معاك|بروبلام|probl[eè]me\s*avec\s*(toi|vous)|ما\s*سقسيتني(ش)?|مسقسيتني(ش)?|شكون\s*قالك|منين\s*جبت(ها|و|ه)?|(ا)?سمع\s*مليح|اقرا\s*مليح|ركّز|ركز\s*معايا|راك\s*تعاود|ما\s*تفهمش|ma\s*tfhamch|tu\s*m'?[ée]coutes?\s*pas|qui\s*t'?a\s*dit/iu;
   const BOT_LOST = /ما\s*سمعتهاش|ما\s*فهمت(ك|كش|ش)|مافهمت(ك|كش|ش)|ما\s*فهمتش\s*مليح|ما\s*سمعتكش|عاودلي|je\s*n'?ai\s*pas\s*(bien\s*)?compris|pas\s*bien\s*compris|vous\s*pouvez\s*r[ée]p[ée]ter/iu;
-  const clean = (x) => String(x || '').replace(/^🎤\s*\([^)]*\):\s*/u, '');
+  const clean = (x) => String(x || '').replace(/^🎤\s*\([^)]*\):\s*/u, '').replace(/(ما\s*)?(كاش|كانش|كاين\s*حتى|ماكاش|ماكانش|ماشي|حتى|pas\s*de|aucun|no)\s*(بروبلام|مشكل|مشكلة|probl[eè]me|problem)/giu, ' ');
   const hx = ((st7 || {}).hist || {}).x || [];
   const nowU = clean(ctx.user_text); const prevU = clean(hx.length >= 2 ? hx[hx.length - 2] : '');
   const lastBot = String(msg.last_q || ((msg.state || {}).lastq) || '');
