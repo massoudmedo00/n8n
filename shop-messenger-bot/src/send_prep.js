@@ -20,7 +20,9 @@ const spoken = String(text || '')
   .replace(/(\d),(\d{3})/g, '$1$2')
   .replace(/\bDA\b/g, 'dinars').replace(/دج/g, 'دينار')
   .replace(/\n+/g, '. ').replace(/:\s*\./g, ':').replace(/\s+/g, ' ').trim().slice(0, 600);
-const voice = msg.kind === 'audio' && spoken.length > 0;
+// الملخص 📋 والتأكيد ✅ (طوال، فيهم أرقام) يبقاو بالكتابة برك؛ وصاحب المتجر يقدر يطفي الصوت: الرد_بالصوت = لا
+const voiceOff = /^(لا|no|non|0|false|off)$/i.test(String(store['الرد_بالصوت'] || store['رد_بالصوت'] || '').trim());
+const voice = msg.kind === 'audio' && spoken.length > 0 && spoken.length <= 400 && !/📋|✅|🛒/u.test(String(text || '')) && !voiceOff;
 // نحفظو آخر رسالة بعثناها: تفريغ الفوكال الجاي يستعملها باش يفهم على واش راهو الزبون يجاوب
 let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {}; }
 const LQ = SD.lastq || (SD.lastq = {});

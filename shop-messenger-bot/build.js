@@ -355,7 +355,7 @@ add('رد صوتي؟', 'n8n-nodes-base.if', 2.2, [3760, 300], {
     combinator: 'and' }, options: {},
 });
 add('🔊 مهمة الصوت', 'n8n-nodes-base.code', 2, [3980, 440], {
-  jsCode: "// نبعثو نص الرد لتنفيذ آخر يحوّلو لصوت ويبعثو (بلا ما نستناوه)\nconst p = $('9. تجهيز الإرسال').first().json;\nreturn [{ json: { tts_job: true, psid: p.psid, tts_text: p.tts_text } }];",
+  jsCode: src('tts_job.js'),
 });
 add('🔊 صوت في الخلفية', 'n8n-nodes-base.executeWorkflow', 1.2, [4200, 440], {
   source: 'database', workflowId: { __rl: true, value: '={{ $workflow.id }}', mode: 'id' },
@@ -374,6 +374,16 @@ add('🔊 تحويل الرد لصوت', 'n8n-nodes-base.httpRequest', 4.2, [398
   jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) }}`,
   options: { timeout: 120000 },
 }, { credentials: GEM_CRED, onError: 'continueRegularOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 });
+// الصوت ياخذ ~1 دقيقة: ما نبعثوهش إذا المحادثة فاتت (الزبون بعث حاجة جديدة، البوت ولا صاحب المتجر جاوب، ولا طوّل بزاف)
+add('🔊 مازال في وقتو؟', 'n8n-nodes-base.postgres', 2.6, [4090, 100], ((query, params) => ({ operation: 'executeQuery', query, options: { queryReplacement: params } }))(
+  "SELECT (EXISTS (SELECT 1 FROM bot_inbox i WHERE i.psid = $1::text) OR EXISTS (SELECT 1 FROM bot_state s WHERE s.psid = $1::text AND s.busy_until > now()) OR EXISTS (SELECT 1 FROM bot_msgs b WHERE b.psid = $1::text AND b.by IN ('bot', 'human') AND b.t > to_timestamp($2::bigint / 1000.0) AND NOT (b.mid = ANY (string_to_array($3::text, ',')))) OR clock_timestamp() > to_timestamp($2::bigint / 1000.0) + interval '150 seconds') AS stale",
+  `={{ [ String(${SP}.psid || ''), String(${SP}.started_ms || 0), String(${SP}.sent_mids || '') ] }}`),
+  { credentials: PG_CRED, onError: 'continueRegularOutput' });
+add('🔊 نبعثو؟', 'n8n-nodes-base.if', 2.2, [4200, 100], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.stale === false && Number(' + SP + '.started_ms) > 0 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
 add('🔊 ملف الصوت', 'n8n-nodes-base.code', 2, [4200, 220], { jsCode: src('tts_wav.js') });
 add('🔊 WAV', 'n8n-nodes-base.convertToFile', 1.1, [4420, 220], {
   operation: 'toBinary', sourceProperty: 'wav_b64', binaryPropertyName: 'data', options: { fileName: 'reply.wav', mimeType: 'audio/wav' },
@@ -472,7 +482,9 @@ const connections = {
   'رد صوتي؟': { main: m('🔊 مهمة الصوت', '💾 حالة الزبون') },
   '🔊 مهمة الصوت': { main: m('🔊 صوت في الخلفية') },
   '🔊 صوت في الخلفية': { main: m('💾 حالة الزبون') },
-  '🔊 تحويل الرد لصوت': { main: m('🔊 ملف الصوت') },
+  '🔊 تحويل الرد لصوت': { main: m('🔊 مازال في وقتو؟') },
+  '🔊 مازال في وقتو؟': { main: m('🔊 نبعثو؟') },
+  '🔊 نبعثو؟': { main: m('🔊 ملف الصوت') },
   '🔊 ملف الصوت': { main: m('🔊 WAV') },
   '🔊 WAV': { main: m('🔊 إرسال الصوت') },
   'إشعار التاجر؟': { main: m('🔔 إشعار التاجر (تيليغرام)') },

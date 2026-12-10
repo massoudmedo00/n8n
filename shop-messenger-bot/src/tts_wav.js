@@ -1,5 +1,5 @@
 // تحويل الصوت الخام من Gemini (PCM) إلى ملف WAV يقبله مسنجر
-const parts = $input.first().json.candidates?.[0]?.content?.parts || [];
+const parts = $('🔊 تحويل الرد لصوت').first().json.candidates?.[0]?.content?.parts || [];
 const part = parts.find((p) => p.inlineData && p.inlineData.data);
 if (!part) return []; // لا يوجد صوت: نكتفي بالرد المكتوب
 const mime = String(part.inlineData.mimeType || '');

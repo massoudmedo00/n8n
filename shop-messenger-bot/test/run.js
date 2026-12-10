@@ -454,4 +454,34 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('صح أكدها', { action: 'none' });
   check(v.row && v.row['الحالة'] === 'مؤكدة', 'real confirm still works');
 }
+// لغة المحادثة: كلمات سلعة فرنسية (فوكال ولا كتابة) ما تقلبش زبون الدارجة للفرنسية
+{
+  const SD2 = {};
+  const lg = (said, psid, kind = 'text', state = {}) => new Function('$', '$getWorkflowStaticData', msgCode)((n) => ({
+    first: () => ({ json: n === '🎤 تفريغ الصوت' ? { content: { parts: [{ text: said }] } } : { text: kind === 'text' ? said : '', kind, psid, att_type: kind === 'audio' ? 'audio' : '', state } }),
+    isExecuted: n === '🎤 تفريغ الصوت' && kind === 'audio' }), () => SD2)[0].json.lang;
+  check(lg('سلام خويا واش كاين صبابط', 'L1') === 'ar', 'darja start');
+  for (const [t, k] of [['sneakers noir taille 42', 'audio'], ['goutilet classique, noir', 'audio'], ['noir taille 42', 'text'], ['livraison domicile', 'text'], ['couleur marron pointure 43', 'audio']]) check(lg(t, 'L1', k) === 'ar', `product words keep darja (${k}): ${t}`);
+  check(lg('je veux la taille 42 svp', 'L1', 'audio') === 'fr', 'real french sentence switches');
+  check(lg('noir taille 42', 'L2', 'audio', { lang: 'ar' }) === 'ar', 'saved state lang used when memory empty');
+  check(lg('Bonjour, la livraison pour Oran ?', 'L3') === 'fr' && lg('noir taille 42', 'L3') === 'fr', 'french customer stays french');
+}
+// الرد بالصوت: ماشي للملخص، يتطفى بالإعداد، والمهمة تحمل وقت البداية والرسائل المبعوثة
+{
+  const spCode = fs.readFileSync(path.join(__dirname, '../src/send_prep.js'), 'utf8');
+  const sp = (reply, kind, store = {}) => new Function('$', '$input', '$getWorkflowStaticData', spCode)((n) => ({ first: () => ({ json: {
+    '🛡️ حارس الردود': { reply, write: 'none', psid: 'V1', action: 'none' }, '⚙️ الإعدادات': {}, '5. تجهيز السياق': { store },
+    '4. نص الرسالة': { kind, lang: 'ar' } }[n] || {} }) }), { first: () => ({ json: {} }) }, () => ({}))[0].json.voice;
+  check(sp('كاين الأسود في 42. نحجزهولك؟', 'audio') === true, 'voice reply for voice note');
+  check(sp('كاين الأسود في 42', 'text') === false, 'no voice for text');
+  check(sp('📋 الطلبية تاعك:\n• صباط 42\n💵 المجموع: 5,300 دج\nنأكدو؟', 'audio') === false, 'summary stays text only');
+  check(sp('كاين الأسود في 42', 'audio', { 'الرد_بالصوت': 'لا' }) === false, 'voice off by setting');
+  const jobCode = fs.readFileSync(path.join(__dirname, '../src/tts_job.js'), 'utf8');
+  const sent = { '10. إرسال الرد': 'm_a', '10ب. الرسالة 2': 'm_b' };
+  const job = new Function('$', jobCode)((n) => ({ isExecuted: !!sent[n] || n === '3. نوع المحتوى', all: () => [{ json: { message_id: sent[n] } }],
+    first: () => ({ json: n === '9. تجهيز الإرسال' ? { psid: 'V1', tts_text: 'x' } : { started_ms: '1796911269451' } }) }))[0].json;
+  check(job.tts_job && job.started_ms === 1796911269451 && job.sent_mids === 'm_a,m_b', 'tts job carries start time + sent mids: ' + JSON.stringify(job));
+  const B = fs.readFileSync(path.join(__dirname, '../build.js'), 'utf8');
+  check(/'🔊 تحويل الرد لصوت': \{ main: m\('🔊 مازال في وقتو؟'\) \}/.test(B) && /bot_inbox i WHERE i.psid/.test(B) && /interval '150 seconds'/.test(B), 'stale voice is dropped before sending');
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);

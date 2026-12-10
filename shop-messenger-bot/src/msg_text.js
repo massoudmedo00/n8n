@@ -47,8 +47,12 @@ let SD = {}; try { SD = $getWorkflowStaticData('global'); } catch (e) { SD = {};
 const LG = SD.langs || (SD.langs = {});
 for (const k of Object.keys(LG)) if (Date.now() - (LG[k].t || 0) > 864e5) delete LG[k];
 // فوكال بالدارجة مخلوط بالفرنسية (taille, couleur…) يبقى دارجة إذا فيه كلام عربي
-const det = m.kind === 'audio' && (said.match(/[\u0600-\u06FF]/g) || []).length >= 6 ? 'ar' : detectLang(said);
-const lang = det || (LG[m.psid] || {}).l || 'ar';
+let det = m.kind === 'audio' && (said.match(/[\u0600-\u06FF]/g) || []).length >= 6 ? 'ar' : detectLang(said);
+// نبدلو للفرنسية غير إذا كاين جملة فرنسية (je, vous, c'est, pour…)، ماشي كلمات سلعة برك (taille, noir, livraison…)
+const prevL = (LG[m.psid] || {}).l || (m.state || {}).lang || '';
+const FR_SENT = /(^|[^a-zà-ÿ])(bonjour|bonsoir|salut|je|j'|vous|votre|vos|svp|s'il|merci|combien|voudrais|veux|voulez|est|c'est|pour|avec|oui|non|mais|quel|quelle|quand|comment|pouvez|peux|avez|ai|suis|mon|ma|mes|le|la|les|un|une)(?![a-zà-ÿ])/gi;
+if (det === 'fr' && prevL && prevL !== 'fr' && new Set((said.match(FR_SENT) || []).map((w) => w.trim().toLowerCase())).size < 2) det = '';
+const lang = det || prevL || 'ar';
 if (m.psid) LG[m.psid] = { l: lang, t: Date.now() };
 // نسق الزبون (باش البوت يهدر كيفو): عربيزي؟ إيموجي؟ قداش يكتب؟
 const raw = String(m.text || '').trim();
