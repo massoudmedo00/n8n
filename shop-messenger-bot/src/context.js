@@ -1,15 +1,18 @@
 // 5. تجهيز السياق: نجمع المتجر + المنتجات + التوصيل + طلبيات هذا الزبون، ونكتبها للمساعد
 // إذا وحدة من القراءات فشلت (503/حدّ Google) فرع الخطأ يرد على الزبون → نوقفو هنا باش ما يتبعثش ردّين
-const readFailed = ['قراءة إعدادات المتجر', 'قراءة المنتجات', 'قراءة أسعار التوصيل', 'قراءة الطلبيات'].some((n) => {
+// 🗄️ الكاش (الإعدادات + المنتجات + التوصيل من Postgres) إذا كان جديد؛ وإلا القراءة من الجدول
+const CACHE = (() => { try { const d = $('🗄️ كاش الجداول').first().json.data; return d && d.products ? d : null; } catch (e) { return null; } })();
+const readFailed = (CACHE ? ['قراءة الطلبيات'] : ['قراءة إعدادات المتجر', 'قراءة المنتجات', 'قراءة أسعار التوصيل', 'قراءة الطلبيات']).some((n) => {
   try { return $(n).all(1).length > 0; } catch (e) { return false; }
 });
 if (readFailed) return [];
+const rowsOf = (n, k) => (CACHE ? (CACHE[k] || []).map((j) => ({ json: j })) : $(n).all());
 const cfg = $('⚙️ الإعدادات').first().json;
 const now = nowParts(cfg.timezone || 'Africa/Algiers');
 const store = {};
-for (const r of sheetRows($('قراءة إعدادات المتجر').all())) if (str(r['الاسم'])) store[str(r['الاسم'])] = str(r['القيمة']);
+for (const r of sheetRows(rowsOf('قراءة إعدادات المتجر', 'store'))) if (str(r['الاسم'])) store[str(r['الاسم'])] = str(r['القيمة']);
 
-const products = sheetRows($('قراءة المنتجات').all()).filter((r) => str(r['المنتج'])).map((r) => {
+const products = sheetRows(rowsOf('قراءة المنتجات', 'products')).filter((r) => str(r['المنتج'])).map((r) => {
   const sizes = expandSizes(r['المقاسات']); const colors = splitList(r['الألوان']);
   return {
     code: str(r['الرمز']).toUpperCase(), name: str(r['المنتج']), category: str(r['الفئة']), gender: str(r['الجنس']),
@@ -20,7 +23,7 @@ const products = sheetRows($('قراءة المنتجات').all()).filter((r) =>
     image: urlsIn(r['الصورة'])[0] || '', color_images: colorImages(r['صور_الألوان']),
   };
 });
-const delivery = sheetRows($('قراءة أسعار التوصيل').all()).filter((r) => str(r['الولاية'])).map((r) => ({
+const delivery = sheetRows(rowsOf('قراءة أسعار التوصيل', 'delivery')).filter((r) => str(r['الولاية'])).map((r) => ({
   code: str(r['الرقم']), wilaya: str(r['الولاية']), office: toNum(r['سعر_المكتب']), home: toNum(r['سعر_الدار']),
 }));
 const myOrders = sheetRows($('قراءة الطلبيات').all())

@@ -229,6 +229,34 @@ const reads = [['قراءة إعدادات المتجر', 'Store'], ['قراءة
 reads.forEach(([n, t], i) => add(n, 'n8n-nodes-base.googleSheets', 4.5, [1980 + i * 220, 620], sheetsRead(t),
   // alwaysOutputData غير للطلبيات (جدول ممكن يكون فارغ). مع الخطأ يخرج الفرعين → السياق يوقف (انظر context.js)
   { credentials: GS_CRED, ...RETRY, executeOnce: true, ...(t === 'Orders' ? { alwaysOutputData: true } : {}), onError: 'continueErrorOutput' }));
+// 🗄️ كاش الجداول: الإعدادات + المنتجات + التوصيل يتبدلو قليل → نحفظوهم دقيقة في Postgres
+// (Google يسمح غير بـ 60 قراءة في الدقيقة: بلا كاش كل رسالة = 4 قراءات → 15 زبون في الدقيقة برك)
+const CACHE_KEY = `'sheets:' || coalesce($1::text, '')`;
+add('🗄️ كاش الجداول', 'n8n-nodes-base.postgres', 2.6, [1870, 460], {
+  operation: 'executeQuery',
+  query: `SELECT data FROM bot_cache WHERE k = ${CACHE_KEY} AND t > now() - interval '60 seconds'`,
+  options: { queryReplacement: `={{ [ ${CFG}.sheet_id ] }}` },
+}, { credentials: PG_CRED, executeOnce: true, alwaysOutputData: true, onError: 'continueRegularOutput' });
+add('🗄️ كاش موجود؟', 'n8n-nodes-base.if', 2.2, [1980, 460], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ !!($json.data && $json.data.products) }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('🗄️ حفظ الكاش', 'n8n-nodes-base.postgres', 2.6, [2530, 460], {
+  operation: 'executeQuery',
+  query: `CREATE TABLE IF NOT EXISTS bot_cache (k text PRIMARY KEY, data jsonb NOT NULL, t timestamptz NOT NULL DEFAULT now());\nINSERT INTO bot_cache (k, data, t) VALUES (${CACHE_KEY}, $2::jsonb, now()) ON CONFLICT (k) DO UPDATE SET data = EXCLUDED.data, t = now();`,
+  options: { queryReplacement: `={{ [ ${CFG}.sheet_id, JSON.stringify({ store: $('قراءة إعدادات المتجر').all().map((i) => i.json), products: $('قراءة المنتجات').all().map((i) => i.json), delivery: $('قراءة أسعار التوصيل').all().map((i) => i.json) }) ] }}` },
+}, { credentials: PG_CRED, executeOnce: true, alwaysOutputData: true, onError: 'continueRegularOutput' });
+// حدّ Google في القراءة: بدل "عطل تقني" نستناو 20 ثانية ونعاودو (حتى 3 مرات)، والزبون ياخذ ردّو عادي
+add('⏳ قراءة: خطأ حدّ؟', 'n8n-nodes-base.code', 2, [2200, 800], {
+  jsCode: `const errs = $input.all().map((i) => String((i.json && i.json.error && (i.json.error.message || i.json.error)) || '')).filter(Boolean);\nreturn [{ json: { retry: errs.some((e) => /too many requests|quota|rate.?limit|\\b429\\b|exhausted/i.test(e)), error: errs[0] || '' } }];`,
+}, { executeOnce: true });
+add('⏳ قراءة: نعاود؟', 'n8n-nodes-base.if', 2.2, [2380, 800], {
+  conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+    conditions: [{ id: id(), leftValue: '={{ $json.retry && $runIndex < 3 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+    combinator: 'and' }, options: {},
+});
+add('⏳ قراءة: نستناو 20 ثانية', 'n8n-nodes-base.wait', 1.1, [2560, 900], { amount: 20, unit: 'seconds' }, { webhookId: id() });
 add('رد: عطل تقني', 'n8n-nodes-base.facebookGraphApi', 1, [1100, 560],
   graphSend(`{ ${recipient(CFG + '.psid')}, messaging_type: 'RESPONSE', message: JSON.stringify({ text: 'سمحلي 🙏 عندنا مشكل تقني صغير. عاود ابعثلي رسالتك بعد شوية.' }) }`),
   fb({ executeOnce: true, onError: 'continueRegularOutput' }));
@@ -404,11 +432,17 @@ const connections = {
   'الصورة فشلت؟': { main: m('Gemini احتياطي: الصورة', '🖼️ قراءة الصورة') },
   'Gemini احتياطي: الصورة': { main: m('🖼️ قراءة الصورة') },
   '🖼️ قراءة الصورة': { main: m('4. نص الرسالة') },
-  '4. نص الرسالة': { main: m('قراءة إعدادات المتجر') },
-  'قراءة إعدادات المتجر': { main: m('قراءة المنتجات', 'رد: عطل تقني') },
-  'قراءة المنتجات': { main: m('قراءة أسعار التوصيل', 'رد: عطل تقني') },
-  'قراءة أسعار التوصيل': { main: m('قراءة الطلبيات', 'رد: عطل تقني') },
-  'قراءة الطلبيات': { main: m('5. تجهيز السياق', 'رد: عطل تقني') },
+  '4. نص الرسالة': { main: m('🗄️ كاش الجداول') },
+  '🗄️ كاش الجداول': { main: m('🗄️ كاش موجود؟') },
+  '🗄️ كاش موجود؟': { main: m('قراءة الطلبيات', 'قراءة إعدادات المتجر') },
+  'قراءة إعدادات المتجر': { main: m('قراءة المنتجات', '⏳ قراءة: خطأ حدّ؟') },
+  'قراءة المنتجات': { main: m('قراءة أسعار التوصيل', '⏳ قراءة: خطأ حدّ؟') },
+  'قراءة أسعار التوصيل': { main: m('🗄️ حفظ الكاش', '⏳ قراءة: خطأ حدّ؟') },
+  '🗄️ حفظ الكاش': { main: m('قراءة الطلبيات') },
+  'قراءة الطلبيات': { main: m('5. تجهيز السياق', '⏳ قراءة: خطأ حدّ؟') },
+  '⏳ قراءة: خطأ حدّ؟': { main: m('⏳ قراءة: نعاود؟') },
+  '⏳ قراءة: نعاود؟': { main: m('⏳ قراءة: نستناو 20 ثانية', 'رد: عطل تقني') },
+  '⏳ قراءة: نستناو 20 ثانية': { main: m('🗄️ كاش الجداول') },
   '5. تجهيز السياق': { main: m('6. المساعد الذكي') },
   'Gemini (أساسي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 0 }]] },
   'Gemini Lite (احتياطي)': { ai_languageModel: [[{ node: '6. المساعد الذكي', type: 'ai_languageModel', index: 1 }]] },
