@@ -41,10 +41,16 @@ function guardReply(t) {
     }
     if (PROMO.test(sent) && !promoOk && !/(كان|au lieu)/.test(sent)) { GUARD.push('promo'); continue; }
     let bad = false;
-    sent = sent.replace(PRICE, (m, num, cur) => {
+    sent = sent.replace(PRICE, (m, num, cur, off, whole) => {
       const n = Number(String(num).replace(/[,.\s]/g, ''));
-      // المنتج مذكور في الجملة: السعر لازم يكون تاعو (ولا القديم، ولا مع التوصيل)
-      const named = prods.filter((p) => (p.code && new RegExp(`(^|[^A-Z0-9])${p.code}([^0-9]|$)`, 'i').test(sent)) || normAr(sent).includes(normAr(p.name)));
+      // المنتج مذكور في نفس الجزء من الجملة (بين الفواصل): السعر لازم يكون تاعو (ولا القديم، ولا مع التوصيل)
+      // جملة فيها زوج منتجات ("السنيكرز بـ 6,500 والسكيت بـ 4,800") كل سعر يتحاسب مع المنتج اللي قبلو
+      const cut = Math.max(...['،', ',', '؛', ';'].map((c) => whole.lastIndexOf(c, off)));
+      const clause = whole.slice(cut + 1, off + m.length);
+      const nameHit = (p, s) => { const nm = normAr(p.name); const w = nm.split(' '); return normAr(s).includes(nm) || (w.length > 1 && w.slice(1).join(' ').length >= 6 && normAr(s).includes(w.slice(1).join(' '))); };
+      const inS = (s) => prods.filter((p) => (p.code && new RegExp(`(^|[^A-Z0-9])${p.code}([^0-9]|$)`, 'i').test(s)) || nameHit(p, s));
+      const inC = inS(clause);
+      const named = inC.length ? inC : inS(sent);
       if (named.length === 1 && named[0].price) {
         const P = named[0];
         const mult = Array.from({ length: 20 }, (_, i) => P.price * (i + 1));
@@ -67,6 +73,33 @@ if (reply && !coded) reply = guardReply(reply);
 
 // ===== كيما الإنسان =====
 let msg = {}; try { msg = $('4. نص الرسالة').first().json || {}; } catch (e) { msg = {}; }
+// الزبون طلب لون/مقاس ما كاينش في المنتج والكود راهو يسقسي على اللون/المقاس: نقولولو بصراحة "ما كانش" قبل القائمة (كيما البياع)
+{
+  const dP = str((((v7.state || {}).draft || {}).o || {}).product);
+  const P = dP && (ctx.products || []).find((p) => normAr(dP).includes(normAr(p.name)) || (p.code && new RegExp(`(^|[^A-Z0-9])${p.code}([^0-9]|$)`, 'i').test(dP)));
+  const askC = /^(باش نكملو الطلبية: )?واش من لون تحب؟/u.test(reply) || /^Quelle couleur \?/.test(reply);
+  const askS = /^(باش نكملو الطلبية: )?واش من مقاس تلبس/u.test(reply) || /^Quelle taille/.test(reply);
+  if (P && (askC || askS)) {
+    const NEGW = /(^|[^\p{L}])(مشي|ماشي|ماشيش|ماهيش|ماهوش|موش|مش|بلاصة|بلاصت|عوض|عوّض|machi|mashi|pas|plutot que|au lieu de|instead of|not)\s+((?:تع|تاع|في|من|ل|à|a|au|de|du|en|la|le)\s+)?[^\s،,.!؟?]+/giu;
+    const ut = ' ' + String(msg.user_text || '').replace(/^🎤\s*\([^)]*\):\s*/u, '').replace(NEGW, '$1 ').toLowerCase() + ' ';
+    const CA = { 'أسود': 'كحل|كحلة|كحلا|k7el|k7al|noir|black', 'أبيض': 'بيض|بيضا|بيضاء|byed|byad|blanc|white', 'بني': 'قهوي|مارون|بوني|marron|brun|brown|bonni', 'أزرق': 'زرق|زرقا|bleu|blue', 'رمادي': 'gris|grey|gray|رمادية', 'أخضر': 'خضر|خضرا|vert|green', 'أحمر': 'حمر|حمرا|rouge|red', 'بيج': 'beige', 'كحلي': 'marine|navy', 'زيتي': 'kaki|olive|كاكي', 'عنابي': 'bordeaux|بوردو' };
+    const saidC = (k) => normAr(ut).includes(normAr(k)) || new RegExp(CA[k], 'i').test(ut);
+    const hasC = (k) => (P.colors || []).some((c) => normAr(c).includes(normAr(k)) || normAr(k).includes(normAr(c)));
+    const pName = str(P.name);
+    const NA = (what) => L(`${what} ما كانش في ${pName} 🙏`, `${what} n'est pas disponible pour ${pName} 🙏`);
+    if (askC && !(P.colors || []).some((c) => saidC(Object.keys(CA).find((k) => normAr(k) === normAr(c)) || '') || normAr(ut).includes(normAr(c)))) {
+      const noC = Object.keys(CA).filter((k) => !hasC(k) && saidC(k));
+      if (noC.length) { reply = reply.replace(/^باش نكملو الطلبية: /u, ''); reply = NA(L('اللون ' + noC[0], 'La couleur ' + noC[0])) + '\n' + reply; GUARD.push('na_color'); }
+    }
+    if (askS) {
+      const num = (P.sizes || []).some((z) => /^\d+$/.test(z));
+      const RE = num ? /(^|\D)(3[4-9]|4[0-8])(?=\D|$)/g : /(^|[^a-z])(xxl|xl|xs|s|m|l)(?=[^a-z]|$)/gi;
+      const got = [...new Set([...ut.matchAll(RE)].map((x) => x[2].toUpperCase()))];
+      const noS = got.filter((z) => !(P.sizes || []).some((y) => normAr(y) === normAr(z)));
+      if (noS.length && noS.length === got.length) { reply = reply.replace(/^باش نكملو الطلبية: /u, ''); reply = NA(L('مقاس ' + noS.join(' و'), 'La taille ' + noS.join('/'))) + '\n' + reply; GUARD.push('na_size'); }
+    }
+  }
+}
 const ARZ = msg.script === 'lat';
 // "ما نعرفش" طبيعية: بلاصة "وصّلت طلبك للمسؤول" → "خليني نتأكد ونرجعلك"
 if (!coded) {

@@ -484,4 +484,23 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   const B = fs.readFileSync(path.join(__dirname, '../build.js'), 'utf8');
   check(/'🔊 تحويل الرد لصوت': \{ main: m\('🔊 مازال في وقتو؟'\) \}/.test(B) && /bot_inbox i WHERE i.psid/.test(B) && /interval '150 seconds'/.test(B), 'stale voice is dropped before sending');
 }
+// لون/مقاس ما كاينش في المنتج: البوت يقولها بصراحة (كيما البياع) قبل ما يسقسي — كل الصيغ
+{
+  for (const [t, c] of [['سنيكرز جلد أسود 43', 'أسود'], ['couleur noir taille 43', 'أسود'], ['بالكحلة مقاس 43', 'أسود'], ['نحبو أحمر 43', 'أحمر']]) {
+    orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+    const v = run(t, { action: 'draft_order', reply: '', order: { product: 'S03 · سنيكرز جلد', size: '43', color: 'أسود' } });
+    check(v.write === 'none' && new RegExp('اللون ' + c + ' ما كانش في سنيكرز جلد').test(v.reply) && /واش من لون تحب؟ كاين: .*أبيض/.test(v.reply), `unavailable colour explained (${t}): ` + v.reply);
+  }
+  orders = []; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  let v = run('S03 أبيض مقاس 47', { action: 'draft_order', reply: '', order: { product: 'S03', size: '47', color: 'أبيض' } });
+  check(/مقاس 47 ما كانش/.test(v.reply) && /42/.test(v.reply) && /واش من مقاس/.test(v.reply), 'unavailable size explained: ' + v.reply);
+  v = run('S03 بالأبيض مقاس 42', { action: 'draft_order', reply: '', order: { product: 'S03', size: '42', color: 'أبيض' } });
+  check(!/ما كانش/.test(v.reply), 'available choice: no false "not available": ' + v.reply);
+  // الحارس: جملة فيها زوج منتجات، كل سعر يتحاسب مع المنتج تاعو
+  for (const k of Object.keys(SDG)) delete SDG[k]; orders = [];
+  v = run('noir sneakers', { reply: 'هاو سنيكرز جلد بـ 6,500 دج، وهاو سكيت كلاسيك بالأسود بـ 4,800 دج. واش رايك؟', action: 'none' });
+  check(/6,500/.test(v.reply) && /4,800/.test(v.reply) && !v.guard, 'guard: two products in one sentence keep their prices: ' + v.reply);
+  v = run('noir sneakers', { reply: 'سنيكرز جلد بـ 6,500 دج، وسكيت كلاسيك بـ 3,000 دج.', action: 'none' });
+  check(/4,800/.test(v.reply) && !/3,000/.test(v.reply), 'guard: wrong price of 2nd product still fixed: ' + v.reply);
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);
