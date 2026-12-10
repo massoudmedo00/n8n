@@ -395,6 +395,41 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
   check(v.write === 'order' && v.row['رقم_الطلبية'] !== id0, 'second order is new');
 }
+// ما فهمش مرتين ورا بعض → تحويل أوتوماتيكي للتاجر (بلا ما يستنى المساعد يقرر)
+{
+  const reset = () => { orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k]; };
+  const AI = (reply) => ({ action: 'none', reply });
+  for (const [a, b] of [
+    ['راك غالط خويا', 'قلتلك البني ماشي الأسود'],
+    ["c'est faux", "non tu comprends pas, j'ai dit marron"],
+    ['ghalet khouya', '9otlek machi haka'],
+    ['🎤 (رسالة صوتية من الزبون): ما فهمتنيش', '🎤 (رسالة صوتية من الزبون): واش بيك قلت لك وهران'],
+  ]) {
+    reset();
+    let v = run('سلام، عندكم سنيكرز؟', AI('واه كاين سنيكرز جلد. واش من مقاس تلبس؟'));
+    v = run(a, AI('سمحلي خويا، واش تحب بالضبط؟'));
+    check(v.write !== 'handoff' && !/صاحب الحانوت/.test(v.reply), 'one objection: no handoff yet [' + a + ']: ' + v.reply);
+    v = run(b, AI('سمحلي، تقصد البني؟'));
+    check(v.write === 'handoff' && v.action === 'handoff' && /البوت ما فهمش/.test(v.row['السبب']) && /^🙋/.test(v.notify) && /(صاحب الحانوت|responsable)/.test(v.reply) && v.state.handoff_t > 0, 'two objections in a row → auto handoff [' + b + ']: ' + v.reply);
+  }
+  // البوت قال «ما فهمتكش» والزبون عاود → تحويل
+  reset();
+  let v = run('bunny bunny', AI('سمحلي خويا، ما فهمتكش مليح. واش تقصد؟'));
+  check(v.write !== 'handoff', 'bot lost once: no handoff');
+  MSG = { last_q: 'سمحلي خويا، ما فهمتكش مليح. واش تقصد؟' };
+  v = run('قلتلك البني', AI('فهمتك، البني؟'));
+  check(v.write === 'handoff', 'bot said it did not understand + customer insists → handoff: ' + v.reply);
+  // كلام عادي ورا اعتراض واحد ما يحوّلش
+  reset();
+  v = run('راك غالط', AI('سمحلي، واش تحب؟'));
+  v = run('نحب سنيكرز جلد بني 43', AI('مليح. لأي ولاية؟'));
+  check(v.write !== 'handoff', 'objection then normal message: no handoff');
+  // ديجا محوّل في آخر 30 دقيقة → ما نعاودوش
+  reset(); SDG.handoffs = { P1: Date.now() - 5 * 60e3 };
+  v = run('راك غالط', AI('سمحلي؟'));
+  v = run('قلتلك ماشي هكا', AI('سمحلي؟'));
+  check(v.write !== 'handoff', 'already handed off recently: no second handoff');
+}
 // الزبون اعترض على الملخص (راك غالط/ماشي هكا/c'est faux) والمساعد سقسى توضيح بلا ما يبدل والو → ما نعاودوش نفس الملخص
 {
   orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];

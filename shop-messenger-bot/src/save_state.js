@@ -5,7 +5,7 @@ const get = (n) => { try { const x = $(n); return x.isExecuted ? x.first().json 
 const st = { ...(take.state || {}) };
 const m4 = get('4. نص الرسالة');
 if (m4 && m4.lang) st.lang = m4.lang;
-const v7 = get('7. التحقق من الرد');
+const v7 = get('🛡️ حارس الردود') || get('7. التحقق من الرد'); // الحارس يقدر يزيد handoff_t (تحويل أوتوماتيكي)
 if (v7 && v7.state) {
   st.draft = v7.state.draft || null; st.hist = v7.state.hist || null;
   if (v7.state.handoff_t) st.handoff_t = v7.state.handoff_t;

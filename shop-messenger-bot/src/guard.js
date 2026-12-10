@@ -92,6 +92,30 @@ if (reply && !coded) reply = guardReply(reply);
 
 // ===== كيما الإنسان =====
 let msg = {}; try { msg = $('4. نص الرسالة').first().json || {}; } catch (e) { msg = {}; }
+// ما فهمش مرتين ورا بعض (الزبون قال «راك غالط/ما فهمتنيش/قلتلك»، ولا البوت قال «ما فهمتكش») → يحبس ويبعث للتاجر
+// كيما بياع حقيقي: كي ما يكونش متأكد ما يكمّلش يخمّن، يعيط لصاحب الحانوت
+let st7 = v7.state || null; let act = v7.action; let write = v7.write; let row = v7.row;
+{
+  const OBJ_RE = /غالط|غلطت|ما\s*فهمت(ني|نيش|يني|ينيش)|مافهمت(ني|نيش)|ما\s*راك(ش)?\s*فاهم|ماراكش\s*فاهم|ماشي\s*(هكا|هكذا|هذا|هاذا|هادا|هاذي|هادي|واش\s*قلت)|مشي\s*(هكا|هذا|هادا)|قلت\s*لك|قتلك|قلتلك|قلتهالك|عاودتهالك|واش\s*بيك|راك\s*تخلط|c'?est\s*faux|pas\s*(ça|ca)\b|tu\s*(ne\s*)?comprends?\s*pas|t'?as\s*pas\s*compris|n'?importe\s*quoi|ghalet|ghalt|ma\s*fhamt(ni|nich)|mafhamtnich|machi\s*(haka|hka|hadi|hada)|9otlek|9oltlek|goultlek|9ottlek/iu;
+  const BOT_LOST = /ما\s*فهمت(ك|كش|ش)|مافهمت(ك|كش|ش)|ما\s*فهمتش\s*مليح|ما\s*سمعتكش|عاودلي|je\s*n'?ai\s*pas\s*(bien\s*)?compris|pas\s*bien\s*compris|vous\s*pouvez\s*r[ée]p[ée]ter/iu;
+  const clean = (x) => String(x || '').replace(/^🎤\s*\([^)]*\):\s*/u, '');
+  const hx = ((st7 || {}).hist || {}).x || [];
+  const nowU = clean(ctx.user_text); const prevU = clean(hx.length >= 2 ? hx[hx.length - 2] : '');
+  const lastBot = String(msg.last_q || ((msg.state || {}).lastq) || '');
+  const hoT = Number((st7 || {}).handoff_t || 0);
+  const lostNow = OBJ_RE.test(nowU) || BOT_LOST.test(reply);
+  const lostBefore = OBJ_RE.test(prevU) || BOT_LOST.test(lastBot);
+  if (lostNow && lostBefore && write !== 'order' && act !== 'handoff' && act !== 'confirm_order' && act !== 'cancel_order' && Date.now() - hoT > 30 * 60e3) {
+    const known = ctx.last || (st7 || {}).profile || {};
+    act = 'handoff'; write = 'handoff';
+    st7 = { ...(st7 || {}), handoff_t: Date.now() };
+    const now = ctx.now ? `${ctx.now.date} ${ctx.now.time}` : '';
+    row = { 'التاريخ': now, 'القناة': 'مسنجر', 'معرف_المحادثة': ctx.psid, 'الاسم': known.name || '', 'الهاتف': known.phone || '', 'السبب': 'البوت ما فهمش الزبون (مرتين)', 'رسالة_الزبون': String(ctx.user_text || '').slice(0, 500), 'الحالة': 'جديد' };
+    reply = L('سمحلي خويا، ما حبيتش نغلطك 🙏 خليني نعيطلك لصاحب الحانوت يكمل معاك هو، ما يطولش.', 'Désolé, je ne veux pas me tromper 🙏 Je transmets au responsable, il vous répond très vite.');
+    v7.notify = `🙋 البوت ما فهمش الزبون (مرتين ورا بعض) — كمّل معاه انت\nرسالتو: ${String(ctx.user_text || '').slice(0, 300)}${known.phone ? `\n📞 ${known.name || ''} ${known.phone}` : ''}`;
+    GUARD.push('auto_handoff: lost twice');
+  }
+}
 // الزبون طلب لون/مقاس ما كاينش في المنتج والكود راهو يسقسي على اللون/المقاس: نقولولو بصراحة "ما كانش" قبل القائمة (كيما البياع)
 {
   const dP = str((((v7.state || {}).draft || {}).o || {}).product);
@@ -149,4 +173,4 @@ if (/^🙋/u.test(notify)) {
   if (hx.length) lines.push('💬 قبل:\n' + hx.join('\n'));
   if (lines.length) notify += '\n— ملخص —\n' + lines.join('\n');
 }
-return [{ json: { ...v7, reply, notify, ...(GUARD.length ? { guard: GUARD } : {}) } }];
+return [{ json: { ...v7, action: act, write, row, ...(st7 ? { state: st7 } : {}), reply, notify, ...(GUARD.length ? { guard: GUARD } : {}) } }];
