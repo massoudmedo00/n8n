@@ -395,6 +395,26 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
   check(v.write === 'order' && v.row['رقم_الطلبية'] !== id0, 'second order is new');
 }
+// فوكال صامت ولا ما تفهمش: الكود يطلب يعاودها، والطلبية ما تتبدلش حتى لو المساعد خمّن
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', size: '43', color: 'بني', wilaya: 'وهران', delivery_type: 'office', name: 'سمير بن علي', phone: '0555123456', commune: 'السانيا', address: '' };
+  let v = run('سنيكرز جلد بني 43 وهران السانيا للمكتب سمير بن علي 0555123456', { action: 'draft_order', order: full });
+  const id0 = v.row && v.row['رقم_الطلبية'];
+  for (const t of ['🎤 (رسالة صوتية من الزبون): [صامت]', '🎤 (رسالة صوتية من الزبون): [غير واضح]', '🎤 (رسالة صوتية من الزبون): [صامت].', '🎤 (الزبون بعث رسالة صوتية وما قدرناش نسمعوها، اطلب منو يعاودها ولا يكتب)']) {
+    v = run(t, { action: 'draft_order', reply: '', order: { ...full, wilaya: 'سطيف', commune: 'العلمة' } });
+    check(v.write === 'none' && /الفوكال ما سمعتهاش/.test(v.reply) && !/📋|سطيف/.test(v.reply), 'unclear voice → ask to repeat, no order change [' + t + ']: ' + v.reply);
+  }
+  check(orders.find((o) => o['رقم_الطلبية'] === id0)['الولاية'] === 'وهران', 'order wilaya unchanged after silent voices');
+  // فوكال واضح فيه [غير واضح] في كلمة وحدة برك → يتعامل عادي
+  v = run('🎤 (رسالة صوتية من الزبون): بدلها لسطيف [غير واضح] العلمة', { action: 'draft_order', order: { ...full, wilaya: 'سطيف', commune: 'العلمة' } });
+  check(!/الفوكال ما سمعتهاش/.test(v.reply), 'partly unclear voice still handled: ' + v.reply);
+  // جوج فوكالات ما تسمعوش ورا بعض → تحويل لصاحب الحانوت
+  MSG = { last_q: 'سمحلي خويا، الفوكال ما سمعتهاش مليح 🙏 تقدر تعاودها ولا تكتبهالي؟' };
+  v = run('🎤 (رسالة صوتية من الزبون): [صامت]', { action: 'none', reply: 'واش حبيت؟' });
+  check(v.write === 'handoff', 'two unclear voices → handoff: ' + v.write + ' ' + v.reply);
+  MSG = {};
+}
 // ما فهمش مرتين ورا بعض → تحويل أوتوماتيكي للتاجر (بلا ما يستنى المساعد يقرر)
 {
   const reset = () => { orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k]; };

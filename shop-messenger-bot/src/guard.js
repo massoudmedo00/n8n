@@ -92,12 +92,24 @@ if (reply && !coded) reply = guardReply(reply);
 
 // ===== كيما الإنسان =====
 let msg = {}; try { msg = $('4. نص الرسالة').first().json || {}; } catch (e) { msg = {}; }
+// فوكال صامت ولا ما تفهمش ([صامت]/[غير واضح]/ما قدرناش نسمعوها): الكود يجاوب، ما نخليوش المساعد يخمّن ولا يبدّل الطلبية
+{
+  const ut0 = String(ctx.user_text || '');
+  const body = ut0.replace(/^🎤\s*\([^)]*\):\s*/u, '').replace(/\[(صامت|غير واضح|silence|inaudible)\]/giu, '').replace(/[\s.،,!؟?…\-]+/g, '');
+  const voiceBad = /^🎤/u.test(ut0) && (/ما قدرناش نسمعوها/u.test(ut0) || /\[(صامت|غير واضح|silence|inaudible)\]/iu.test(ut0) && body.length < 3);
+  if (voiceBad) {
+    reply = L('سمحلي خويا، الفوكال ما سمعتهاش مليح 🙏 تقدر تعاودها ولا تكتبهالي؟', "Désolé, je n'ai pas bien entendu le vocal 🙏 Vous pouvez le renvoyer ou l'écrire ?");
+    v7.action = 'none'; v7.write = 'none'; v7.row = undefined; v7.image_url = ''; v7.notify = '';
+    if (v7.state && msg.state) v7.state = { ...v7.state, draft: msg.state.draft || null }; // الطلبية الجزئية ترجع كيما كانت قبل الفوكال
+    GUARD.push('voice_unclear');
+  }
+}
 // ما فهمش مرتين ورا بعض (الزبون قال «راك غالط/ما فهمتنيش/قلتلك»، ولا البوت قال «ما فهمتكش») → يحبس ويبعث للتاجر
 // كيما بياع حقيقي: كي ما يكونش متأكد ما يكمّلش يخمّن، يعيط لصاحب الحانوت
 let st7 = v7.state || null; let act = v7.action; let write = v7.write; let row = v7.row;
 {
   const OBJ_RE = /غالط|غلطت|ما\s*فهمت(ني|نيش|يني|ينيش)|مافهمت(ني|نيش)|ما\s*راك(ش)?\s*فاهم|ماراكش\s*فاهم|ماشي\s*(هكا|هكذا|هذا|هاذا|هادا|هاذي|هادي|واش\s*قلت)|مشي\s*(هكا|هذا|هادا)|قلت\s*لك|قتلك|قلتلك|قلتهالك|عاودتهالك|واش\s*بيك|راك\s*تخلط|c'?est\s*faux|pas\s*(ça|ca)\b|tu\s*(ne\s*)?comprends?\s*pas|t'?as\s*pas\s*compris|n'?importe\s*quoi|ghalet|ghalt|ma\s*fhamt(ni|nich)|mafhamtnich|machi\s*(haka|hka|hadi|hada)|9otlek|9oltlek|goultlek|9ottlek/iu;
-  const BOT_LOST = /ما\s*فهمت(ك|كش|ش)|مافهمت(ك|كش|ش)|ما\s*فهمتش\s*مليح|ما\s*سمعتكش|عاودلي|je\s*n'?ai\s*pas\s*(bien\s*)?compris|pas\s*bien\s*compris|vous\s*pouvez\s*r[ée]p[ée]ter/iu;
+  const BOT_LOST = /ما\s*سمعتهاش|ما\s*فهمت(ك|كش|ش)|مافهمت(ك|كش|ش)|ما\s*فهمتش\s*مليح|ما\s*سمعتكش|عاودلي|je\s*n'?ai\s*pas\s*(bien\s*)?compris|pas\s*bien\s*compris|vous\s*pouvez\s*r[ée]p[ée]ter/iu;
   const clean = (x) => String(x || '').replace(/^🎤\s*\([^)]*\):\s*/u, '');
   const hx = ((st7 || {}).hist || {}).x || [];
   const nowU = clean(ctx.user_text); const prevU = clean(hx.length >= 2 ? hx[hx.length - 2] : '');
