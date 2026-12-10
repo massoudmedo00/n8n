@@ -513,7 +513,8 @@ const STYLE_MODEL_SQL = `WITH d AS (SELECT to_char(now() AT TIME ZONE 'America/L
 c(model, lim, ord) AS (VALUES ${CHAT_MODELS.map(([m, l], i) => `('${m}', ${l}, ${i + 1})`).join(', ')}),
 pick AS (SELECT c.model, 'quota:' || d.day || ':' || c.model AS k FROM c CROSS JOIN d
   LEFT JOIN bot_cache q ON q.k = 'quota:' || d.day || ':' || c.model
-  WHERE COALESCE((q.data->>'used')::int, 0) < c.lim ORDER BY c.ord LIMIT 1),
+  WHERE COALESCE((q.data->>'used')::int, 0) < c.lim AND COALESCE((q.data->>'skip_until')::timestamptz, '-infinity') < now()
+  ORDER BY c.ord LIMIT 1),
 bump AS (INSERT INTO bot_cache (k, data, t) SELECT k, '{"used":1}'::jsonb, now() FROM pick
   ON CONFLICT (k) DO UPDATE SET data = jsonb_build_object('used', COALESCE((bot_cache.data->>'used')::int, 0) + 1), t = now() RETURNING k),
 old AS (DELETE FROM bot_cache WHERE k LIKE 'quota:%' AND t < now() - interval '3 days' RETURNING k)
@@ -522,6 +523,16 @@ SELECT COALESCE((SELECT model FROM pick), 'gemini-3.5-flash-lite') AS chat_model
 add('📚 أسلوب صاحب المتجر', 'n8n-nodes-base.postgres', 2.6, [2860, 860], pg(STYLE_MODEL_SQL),
   { credentials: PG_CRED, alwaysOutputData: true, onError: 'continueRegularOutput' });
 add('📚 نزيدو الأسلوب', 'n8n-nodes-base.code', 2, [3000, 860], { jsCode: src('style_merge.js') });
+// 🧠 إذا الموديل المختار فشل (الاحتياطي lite هو اللي جاوب) → نخليوه نهار ساعة: غالباً حصتو خلصت (ولا ضغط مؤقت)
+add('🧠 الموديل فشل؟', 'n8n-nodes-base.if', 2.2, [3320, 1060], { conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'loose', version: 2 },
+  conditions: [{ id: id(), leftValue: "={{ $('Gemini Lite (احتياطي)').isExecuted && ($('📚 نزيدو الأسلوب').first().json.chat_model || '') !== 'gemini-3.5-flash-lite' }}", rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+  combinator: 'and' }, options: {} });
+add('🧠 نخليوه ساعة', 'n8n-nodes-base.postgres', 2.6, [3540, 1060], pg(`INSERT INTO bot_cache (k, data, t)
+VALUES ('quota:' || to_char(now() AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') || ':' || $1, jsonb_build_object('used', 0, 'skip_until', now() + interval '1 hour'), now())
+ON CONFLICT (k) DO UPDATE SET data = bot_cache.data || jsonb_build_object('skip_until', now() + interval '1 hour'), t = now()`, "={{ $('📚 نزيدو الأسلوب').first().json.chat_model }}"),
+  { credentials: PG_CRED, onError: 'continueRegularOutput' });
+connections['7. التحقق من الرد'] = { main: [[{ node: '🛡️ حارس الردود', type: 'main', index: 0 }, { node: '🧠 الموديل فشل؟', type: 'main', index: 0 }]] };
+connections['🧠 الموديل فشل؟'] = { main: m('🧠 نخليوه ساعة') };
 connections['5. تجهيز السياق'] = { main: m('📚 أسلوب صاحب المتجر') };
 connections['📚 أسلوب صاحب المتجر'] = { main: m('📚 نزيدو الأسلوب') };
 connections['📚 نزيدو الأسلوب'] = { main: m('6. المساعد الذكي') };

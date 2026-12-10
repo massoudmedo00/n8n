@@ -359,6 +359,9 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
     const g = (n) => wf.nodes.find((x) => x.name === n);
     check(/chat_model/.test(g('Gemini (أساسي)').parameters.modelName) && /gemini-3\.5-flash-lite/.test(g('Gemini Lite (احتياطي)').parameters.modelName), 'model pick: primary is dynamic, fallback stays lite');
     const q = g('📚 أسلوب صاحب المتجر').parameters.query;
+    const nx = (n, i = 0) => ((wf.connections[n] || {}).main || [])[i]?.map((c) => c.node) || [];
+    check(nx('7. التحقق من الرد').join() === '🛡️ حارس الردود,🧠 الموديل فشل؟' && nx('🧠 الموديل فشل؟')[0] === '🧠 نخليوه ساعة' && !nx('🧠 الموديل فشل؟', 1).length, 'model pick: failure marks model, main path untouched');
+    check(/isExecuted/.test(JSON.stringify(g('🧠 الموديل فشل؟').parameters)) && /skip_until/.test(g('🧠 نخليوه ساعة').parameters.query) && /skip_until/.test(q) && g('🧠 نخليوه ساعة').onError === 'continueRegularOutput', 'model pick: skip for an hour after failure');
     check(/gemini-3\.5-flash', \d+, 1\)/.test(q) && /gemini-3-flash-preview', \d+, 2\)/.test(q) && /AS style/.test(q) && /America\/Los_Angeles/.test(q), 'model pick: SQL orders models and keeps style');
   }
   const st = (o) => ({ json: { psid: 'P9', state: JSON.stringify(o) } });
