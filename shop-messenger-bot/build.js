@@ -214,6 +214,11 @@ const failed = (n) => ({ conditions: { options: { caseSensitive: true, leftValue
   combinator: 'and' }, options: {} });
 const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر صبابط وملابس. صف بالعربية في سطرين: نوع القطعة بالضبط (صباط رياضي/كلاسيك/بوط/صندالة، تيشورت، قميص، سروال جين، جاكيت، هودي، بدلة...)، وإذا كانت لبسة نسائية قولها، اللون، الستيل، وأي رمز منتج (مثل S01) ولا ماركة ولا مقاس ولا سعر مكتوب. إذا كانت لقطة شاشة لمنشور فاكتب أهم ما فيها.';
 add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
+// طبقة وسطى: موديل بحصة يومية مستقلة (3.5-flash يتقاسم الحصة مع المساعد → يخلص بكري) قبل lite الضعيف في الدارجة
+add('Gemini 3: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 560],
+  { ...gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 2048, 'gemini-3-flash-preview', "$('🎧 تجهيز الصوت').item.json.b64"), options: { timeout: 40000 } },
+  { credentials: GEM_CRED, ...SOFT });
+add('الصوت فشل 2؟', 'n8n-nodes-base.if', 2.2, [1430, 630], failed());
 add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
   gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 1200, 'gemini-3.5-flash-lite', "$('🎧 تجهيز الصوت').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
@@ -436,7 +441,9 @@ const connections = {
   '🔢 الصوت base64': { main: m('🎧 تجهيز الصوت') },
   '🎧 تجهيز الصوت': { main: m('Gemini: تفريغ الصوت') },
   'Gemini: تفريغ الصوت': { main: m('الصوت فشل؟') },
-  'الصوت فشل؟': { main: m('Gemini احتياطي: الصوت', '🎤 تفريغ الصوت') },
+  'الصوت فشل؟': { main: m('Gemini 3: الصوت', '🎤 تفريغ الصوت') },
+  'Gemini 3: الصوت': { main: m('الصوت فشل 2؟') },
+  'الصوت فشل 2؟': { main: m('Gemini احتياطي: الصوت', '🎤 تفريغ الصوت') },
   'Gemini احتياطي: الصوت': { main: m('🎤 تفريغ الصوت') },
   '🎤 تفريغ الصوت': { main: m('4. نص الرسالة') },
   '⬇️ تحميل الصورة': { main: m('🔢 الصورة base64') },

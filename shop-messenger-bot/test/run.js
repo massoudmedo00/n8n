@@ -503,4 +503,13 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   v = run('noir sneakers', { reply: 'سنيكرز جلد بـ 6,500 دج، وسكيت كلاسيك بـ 3,000 دج.', action: 'none' });
   check(/4,800/.test(v.reply) && !/3,000/.test(v.reply), 'guard: wrong price of 2nd product still fixed: ' + v.reply);
 }
+{
+  // الفوكال: سلسلة 3 موديلات (حصص مستقلة) قبل ما نستسلمو
+  const wf = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'workflow.json'), 'utf8'));
+  const nx = (n, i = 0) => ((wf.connections[n] || {}).main || [])[i]?.map((c) => c.node) || [];
+  const url = (n) => (wf.nodes.find((x) => x.name === n) || { parameters: {} }).parameters.url || '';
+  check(nx('الصوت فشل؟')[0] === 'Gemini 3: الصوت' && nx('الصوت فشل؟', 1)[0] === '🎤 تفريغ الصوت', 'voice: primary fail → gemini-3');
+  check(nx('Gemini 3: الصوت')[0] === 'الصوت فشل 2؟' && nx('الصوت فشل 2؟')[0] === 'Gemini احتياطي: الصوت' && nx('الصوت فشل 2؟', 1)[0] === '🎤 تفريغ الصوت', 'voice: gemini-3 fail → lite, ok → text');
+  check(/gemini-3-flash-preview:/.test(url('Gemini 3: الصوت')) && !/gemini-3\.5-flash:/.test(url('Gemini 3: الصوت')), 'voice: middle tier uses a separate-quota model');
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);
