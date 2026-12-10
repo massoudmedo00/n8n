@@ -348,6 +348,19 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(r.user_text === 'x' && /^CTX\n\n## أسلوب صاحب المتجر/.test(r.context) && /قصيرة/.test(r.context), 'style_merge adds style');
   r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX' } }] }, [{ json: { error: 'relation "bot_kb" does not exist' } }])[0].json;
   check(r.context === 'CTX', 'style_merge: no table → unchanged');
+  // 🧠 موديل المحادثة اللي باقيلو حصة اليوم
+  check(r.chat_model === 'gemini-3.5-flash', 'model pick: DB error → default primary');
+  r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX' } }] }, [{ json: { style: null, chat_model: 'gemini-3-flash-preview' } }])[0].json;
+  check(r.chat_model === 'gemini-3-flash-preview' && r.context === 'CTX', 'model pick: passes chosen model, no style → unchanged');
+  r = exec('style_merge.js', { '5. تجهيز السياق': [{ json: { context: 'CTX' } }] }, [{ json: { chat_model: "x'; drop" } }])[0].json;
+  check(r.chat_model === 'gemini-3.5-flash', 'model pick: junk value → default');
+  {
+    const wf = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'workflow.json'), 'utf8'));
+    const g = (n) => wf.nodes.find((x) => x.name === n);
+    check(/chat_model/.test(g('Gemini (أساسي)').parameters.modelName) && /gemini-3\.5-flash-lite/.test(g('Gemini Lite (احتياطي)').parameters.modelName), 'model pick: primary is dynamic, fallback stays lite');
+    const q = g('📚 أسلوب صاحب المتجر').parameters.query;
+    check(/gemini-3\.5-flash', \d+, 1\)/.test(q) && /gemini-3-flash-preview', \d+, 2\)/.test(q) && /AS style/.test(q) && /America\/Los_Angeles/.test(q), 'model pick: SQL orders models and keeps style');
+  }
   const st = (o) => ({ json: { psid: 'P9', state: JSON.stringify(o) } });
   let f = exec('followup.js', {}, [st({ draft: { o: { product: 'S02 · صباط سكيت كلاسيك' } }, lastq: 'واش من مقاس؟' }), st({ lastq: '📋 ملخص الطلبية\nنأكدو الطلبية؟', lang: 'fr' }), st({ lastq: 'سلام' })]);
   check(f.length === 2 && /مازال حاب صباط سكيت كلاسيك؟/.test(f[0].json.text) && f[0].json.kind === 'draft' && f[1].json.kind === 'pending' && /confirmation/.test(f[1].json.text), 'followup: ' + f.map((x) => x.json.text).join(' | '));

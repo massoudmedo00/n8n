@@ -1,9 +1,11 @@
 // 📚 أسلوب صاحب المتجر: البوت يهدر كيما صاحب المتجر (تعلّمناه من محادثاتو القديمة، انظر 🎓)
 // نزيدوه للسياق برك: الأسعار والمعلومات تبقى من الجدول
 const c = $('5. تجهيز السياق').first().json;
-let style = '';
-try { const r = $input.first().json || {}; style = r.error ? '' : String(r.style || '').trim(); } catch (e) { style = ''; }
+let style = ''; let chatModel = '';
+try { const r = $input.first().json || {}; style = r.error ? '' : String(r.style || '').trim(); chatModel = r.error ? '' : String(r.chat_model || ''); } catch (e) { style = ''; }
+// 🧠 الموديل اللي باقيلو حصة اليوم (من نفس الاستعلام)؛ إذا ما جاش → الأساسي العادي
+if (!/^gemini-[\w.-]+$/.test(chatModel)) chatModel = 'gemini-3.5-flash';
 const add = style
   ? '\n\n## أسلوب صاحب المتجر (تعلمناه من محادثاتو الحقيقية): خوذ منو طريقة الهدرة ونسقها برك (الطول، الإيقاع، النبرة، الافتتاح والختام). ما تاخذش منو أسماء سلع ولا معلومات: الأسعار، التوصيل، العنوان، الدفع، التبديل والسلع المتوفرة غير من المعلومات اللي فوق، وإذا تعارض حاجة هنا معاهم تبّع اللي فوق\n' + style.slice(0, 4500)
   : '';
-return [{ json: { ...c, context: String(c.context || '') + add } }];
+return [{ json: { ...c, context: String(c.context || '') + add, chat_model: chatModel } }];

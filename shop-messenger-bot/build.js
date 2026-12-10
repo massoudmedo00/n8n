@@ -274,7 +274,7 @@ add('6. المساعد الذكي', '@n8n/n8n-nodes-langchain.agent', 3.1, [1760
 }, { onError: 'continueErrorOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 2000 });
 add('Gemini (أساسي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [1700, 540], {
   // 3.5 Flash يفهم المحادثة خير من Lite (ما يبدّلش المقاس، يتذكر واش قال الزبون)؛ يفكر قبل ما يجاوب → حد التوكنز أكبر
-  modelName: 'models/gemini-3.5-flash', options: { temperature: 0.4, maxOutputTokens: 4096 },
+  modelName: "={{ 'models/' + ($('📚 نزيدو الأسلوب').first().json.chat_model || 'gemini-3.5-flash') }}", options: { temperature: 0.4, maxOutputTokens: 4096 },
 }, { credentials: GEM_CRED });
 // الاحتياطي: نموذج Gemini آخر (يهدر دارجة ويرجع JSON، عكس Nemotron اللي كان يرد بلهجة أخرى وبلا طلبيات)
 add('Gemini Lite (احتياطي)', '@n8n/n8n-nodes-langchain.lmChatGoogleGemini', 1, [2020, 540], {
@@ -506,7 +506,20 @@ const tg = (text, extra = {}) => add(text[0], 'n8n-nodes-base.telegram', 1.2, te
   additionalFields: { appendAttribution: false },
 }, { credentials: TG_CRED, retryOnFail: true, maxTries: 2, waitBetweenTries: 3000, onError: 'continueRegularOutput', ...extra });
 // 📚 كل رسالة: نقراو الأسلوب المحفوظ ونزيدوه للسياق (إذا الجدول مازال ما كانش → والو)
-add('📚 أسلوب صاحب المتجر', 'n8n-nodes-base.postgres', 2.6, [2860, 860], pg("SELECT v AS style FROM bot_kb WHERE k = 'style'"),
+// 🧠 نفس الاستعلام يختار موديل المحادثة: الحصة المجانية تاع Gemini محدودة لكل موديل في النهار (تتجدد في منتصف الليل بتوقيت كاليفورنيا)
+// → نحسبو قداش استعملنا من كل واحد ونفوتو للي موراه قبل ما يخلص، بدل ما يطيح كلش على lite. الحدود أقل من 20 باش يبقى للفوكال
+const CHAT_MODELS = [['gemini-3.5-flash', 12], ['gemini-3-flash-preview', 15]];
+const STYLE_MODEL_SQL = `WITH d AS (SELECT to_char(now() AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS day),
+c(model, lim, ord) AS (VALUES ${CHAT_MODELS.map(([m, l], i) => `('${m}', ${l}, ${i + 1})`).join(', ')}),
+pick AS (SELECT c.model, 'quota:' || d.day || ':' || c.model AS k FROM c CROSS JOIN d
+  LEFT JOIN bot_cache q ON q.k = 'quota:' || d.day || ':' || c.model
+  WHERE COALESCE((q.data->>'used')::int, 0) < c.lim ORDER BY c.ord LIMIT 1),
+bump AS (INSERT INTO bot_cache (k, data, t) SELECT k, '{"used":1}'::jsonb, now() FROM pick
+  ON CONFLICT (k) DO UPDATE SET data = jsonb_build_object('used', COALESCE((bot_cache.data->>'used')::int, 0) + 1), t = now() RETURNING k),
+old AS (DELETE FROM bot_cache WHERE k LIKE 'quota:%' AND t < now() - interval '3 days' RETURNING k)
+SELECT COALESCE((SELECT model FROM pick), 'gemini-3.5-flash-lite') AS chat_model,
+  (SELECT v FROM bot_kb WHERE k = 'style') AS style, (SELECT count(*) FROM bump) AS bumped, (SELECT count(*) FROM old) AS cleaned`;
+add('📚 أسلوب صاحب المتجر', 'n8n-nodes-base.postgres', 2.6, [2860, 860], pg(STYLE_MODEL_SQL),
   { credentials: PG_CRED, alwaysOutputData: true, onError: 'continueRegularOutput' });
 add('📚 نزيدو الأسلوب', 'n8n-nodes-base.code', 2, [3000, 860], { jsCode: src('style_merge.js') });
 connections['5. تجهيز السياق'] = { main: m('📚 أسلوب صاحب المتجر') };
