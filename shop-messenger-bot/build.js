@@ -188,7 +188,8 @@ add('صوت أم صورة؟', 'n8n-nodes-base.switch', 3.2, [660, 620], {
   options: { fallbackOutput: 'extra', renameFallbackOutput: 'نص' },
 });
 const download = { url: '={{ $json.att_url }}', options: { response: { response: { responseFormat: 'file' } }, timeout: 30000 } };
-const AUDIO_SNIFF = "(((s) => s.substring(6, 10) === 'Z0eX' ? 'video/mp4' : (s.startsWith('//E') || s.startsWith('//F')) ? 'audio/aac' : s.startsWith('T2dnUw') ? 'audio/ogg' : s.startsWith('UklGR') ? 'audio/wav' : s.startsWith('SUQz') ? 'audio/mp3' : '')($('🔢 الصوت base64').item.json.b64 || '')) || ";
+// نوع الصوت يحددو 🎧 تجهيز الصوت (فوكال مسنجر MP4 → AAC)
+const AUDIO_SNIFF = "$('🎧 تجهيز الصوت').item.json.mime || ";
 const gemini = (dl, mime, prompt, maxTok, model = 'gemini-3.5-flash-lite', b64 = '$json.b64') => ({
   method: 'POST', url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi', sendBody: true, specifyBody: 'json',
@@ -202,6 +203,7 @@ const geminiOut = () => ({ assignments: { assignments: [
 const SOFT = { onError: 'continueRegularOutput' };
 add('⬇️ تحميل الصوت', 'n8n-nodes-base.httpRequest', 4.2, [880, 760], download, SOFT);
 add('🔢 الصوت base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 760], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
+add('🎧 تجهيز الصوت', 'n8n-nodes-base.code', 2, [1210, 660], { jsCode: src('audio_prep.js') }, SOFT);
 const AUDIO_PROMPT = "أنت تفرّغ رسائل صوتية (فوكال) لزبائن جزائريين يشريو صبابط وملابس رجالية من متجر على مسنجر. الكلام دارجة جزائرية وبزاف المرات مخلوط بالفرنسية. القواعد: 1) اكتب واش قال الزبون بالضبط كيما نطقو، بلا ترجمة بلا شرح بلا تصحيح وبلا ما تزيد حتى كلمة. 2) الدارجة اكتبها بالحروف العربية، والكلمات الفرنسية اكتبها بالحروف اللاتينية كيما تتنطق (taille, pointure, couleur, marron, noir, blanc, livraison, bureau, domicile, cest bon, daccord, ouais, confirmer, commande, prix). 3) الأرقام اكتبها بالأرقام: المقاسات (ربعين=40، واحد و ربعين=41، زوج و ربعين=42، quarante-trois=43)، ورقم الهاتف 10 أرقام ملصقين (0555123456). 4) كلمات تتكرر في هذي الرسائل: صباط، سنيكرز، سروال، تيشورت، هودي، جاكيت، مقاس، طاي، لون، بني، قهوي، أبيض، أكحل، الولاية، البلدية، المكتب، الدار، ناكد، أكّدها، واه، إيه، لالا، صاي، صحيت، يعطيك الصحة، بالفوكال، شحال، الطوطال، التوصيل، وأسماء الولايات (الجزائر، وهران، سطيف، باتنة، البليدة...). 5) إذا كلمة ما سمعتهاش مليح اختار الأقرب للسياق تاع شراء صبابط وملابس؛ وإذا ما فهمت والو اكتب [غير واضح]. ' + ($('3. نوع المحتوى').item.json.last_q ? ' للسياق، آخر رسالة بعثها البايع قبل هذا الفوكال: «' + $('3. نوع المحتوى').item.json.last_q + '»' : '') + ' اكتب النص برك.";
 add('Gemini: تفريغ الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1320, 760],
   { ...gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 2048, 'gemini-3.5-flash'), options: { timeout: 40000 } },
@@ -213,7 +215,7 @@ const failed = (n) => ({ conditions: { options: { caseSensitive: true, leftValue
 const IMAGE_PROMPT = 'الزبون بعث هذه الصورة لمتجر صبابط وملابس. صف بالعربية في سطرين: نوع القطعة بالضبط (صباط رياضي/كلاسيك/بوط/صندالة، تيشورت، قميص، سروال جين، جاكيت، هودي، بدلة...)، وإذا كانت لبسة نسائية قولها، اللون، الستيل، وأي رمز منتج (مثل S01) ولا ماركة ولا مقاس ولا سعر مكتوب. إذا كانت لقطة شاشة لمنشور فاكتب أهم ما فيها.';
 add('الصوت فشل؟', 'n8n-nodes-base.if', 2.2, [1430, 860], failed());
 add('Gemini احتياطي: الصوت', 'n8n-nodes-base.httpRequest', 4.2, [1430, 700],
-  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 1200, 'gemini-3.5-flash-lite', "$('🔢 الصوت base64').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
+  gemini('⬇️ تحميل الصوت', 'audio/ogg', AUDIO_PROMPT, 1200, 'gemini-3.5-flash-lite', "$('🎧 تجهيز الصوت').item.json.b64"), { credentials: GEM_CRED, ...SOFT });
 add('🎤 تفريغ الصوت', 'n8n-nodes-base.set', 3.4, [1540, 760], geminiOut());
 add('⬇️ تحميل الصورة', 'n8n-nodes-base.httpRequest', 4.2, [880, 960], download, SOFT);
 add('🔢 الصورة base64', 'n8n-nodes-base.extractFromFile', 1.1, [1100, 960], { operation: 'binaryToPropery', destinationKey: 'b64', options: {} }, SOFT);
@@ -421,7 +423,8 @@ const connections = {
   '3. نوع المحتوى': { main: m('صوت أم صورة؟') },
   'صوت أم صورة؟': { main: m('⬇️ تحميل الصوت', '⬇️ تحميل الصورة', '4. نص الرسالة') },
   '⬇️ تحميل الصوت': { main: m('🔢 الصوت base64') },
-  '🔢 الصوت base64': { main: m('Gemini: تفريغ الصوت') },
+  '🔢 الصوت base64': { main: m('🎧 تجهيز الصوت') },
+  '🎧 تجهيز الصوت': { main: m('Gemini: تفريغ الصوت') },
   'Gemini: تفريغ الصوت': { main: m('الصوت فشل؟') },
   'الصوت فشل؟': { main: m('Gemini احتياطي: الصوت', '🎤 تفريغ الصوت') },
   'Gemini احتياطي: الصوت': { main: m('🎤 تفريغ الصوت') },
