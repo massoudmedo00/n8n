@@ -28,7 +28,7 @@ const delivery = sheetRows(rowsOf('قراءة أسعار التوصيل', 'deliv
 }));
 const myOrders = sheetRows($('قراءة الطلبيات').all())
   .filter((r) => str(r[COL.chat]) === cfg.psid)
-  .map((r) => ({ id: str(r[COL.id]), status: str(r[COL.status]), created: str(r[COL.created]), product: str(r[COL.product]), size: str(r[COL.size]), color: str(r[COL.color]), qty: str(r[COL.qty]), total: str(r[COL.total]), name: str(r[COL.name]), phone: str(r[COL.phone]), wilaya: str(r[COL.wilaya]), commune: str(r[COL.commune]), address: str(r[COL.address]), dtype: str(r[COL.dtype]) }));
+  .map((r) => ({ id: str(r[COL.id]), status: str(r[COL.status]), created: str(r[COL.created]), product: str(r[COL.product]), size: str(r[COL.size]), color: str(r[COL.color]), qty: str(r[COL.qty]), total: str(r[COL.total]), name: str(r[COL.name]), phone: str(r[COL.phone]), wilaya: str(r[COL.wilaya]), commune: str(r[COL.commune]), address: str(r[COL.address]), dtype: str(r[COL.dtype]), notes: str(r[COL.notes]) }));
 const pending = [...myOrders].reverse().find((o) => o.status === ST.pending) || null;
 const last = myOrders[myOrders.length - 1] || null;
 

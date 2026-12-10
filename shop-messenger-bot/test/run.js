@@ -356,4 +356,26 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(f.ids.join() === '1,2' && /Abd Kader — 📞 0555123456/.test(f.text) && /طلبية تستنى التأكيد/.test(f.text) && /وهران/.test(f.text), 'call_list: ' + f.text);
   check(exec('call_list.js', { '📞 زبائن ما ردوش': [] }, []).length === 0, 'call_list: empty');
 }
+
+// تعديل طلبية مؤكدة: نفس الرقم + "تمام بدلتها" + إشعار تعديل (ماشي طلبية جديدة)
+{
+  orders = []; LANG = 'ar'; FAIL = ''; MSG = {}; STATE = null; for (const k of Object.keys(SDG)) delete SDG[k];
+  const full = { product: 'S03 سنيكرز جلد', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home', name: 'أحمد بن يوسف', phone: '0555123456', commune: 'بئر الجير', address: 'حي النور عمارة 5' };
+  let v = run('بالأبيض مقاس 42', { action: 'draft_order', order: { product: 'S03', size: '42', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home' } });
+  v = run('استنى، بدلها 43 خير', { action: 'draft_order', order: { product: 'S03', size: '43', color: 'أبيض', wilaya: 'وهران', delivery_type: 'home' } });
+  check(/^تمام، بدلتها: المقاس 43/.test(v.reply) && /الاسم/.test(v.reply), 'ack size change while collecting: ' + v.reply);
+  v = run('أحمد بن يوسف 0555123456 بئر الجير حي النور عمارة 5', { action: 'draft_order', order: { ...full, size: '43' } });
+  const id0 = v.row['رقم_الطلبية'];
+  v = run('واه أكدها', { action: 'confirm_order' });
+  check(v.row['الحالة'] === 'مؤكدة' && orders.length === 1, 'confirmed first');
+  v = run('استنى، بدلها 42 خير', { action: 'none', reply: 'تمام خويا بدلتها' });
+  check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && v.row['المقاس'] === '42' && /تعديل: المقاس 43 → 42/.test(v.row['ملاحظات']), 'modify confirmed keeps id: ' + JSON.stringify(v.row));
+  check(/^تمام، بدلتها: المقاس 42/.test(v.reply) && /✏️ طلبيتك بعد التعديل/.test(v.reply) && orders.length === 1, 'modify summary: ' + v.reply);
+  v = run('واه باينة هذي', { action: 'confirm_order' });
+  check(v.row['رقم_الطلبية'] === id0 && /✏️ الزبون عدّل الطلبية/.test(v.notify) && /المقاس 43 → 42/.test(v.notify) && /التعديل/.test(v.reply) && orders.length === 1, 'modify notify: ' + v.notify);
+  v = run('نقدر نبدل إذا ما جاش المقاس؟', { action: 'none', reply: 'إيه التبديل مقبول خلال 3 أيام' });
+  check(v.write === 'none' && /التبديل/.test(v.reply), 'exchange question is not a modification: ' + v.reply);
+  v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
+  check(v.write === 'order' && v.row['رقم_الطلبية'] !== id0, 'second order is new');
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);
