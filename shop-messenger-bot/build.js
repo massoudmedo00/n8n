@@ -372,8 +372,8 @@ add('🔊 تحويل الرد لصوت', 'n8n-nodes-base.httpRequest', 4.2, [398
   authentication: 'predefinedCredentialType', nodeCredentialType: 'googlePalmApi',
   sendBody: true, specifyBody: 'json',
   jsonBody: `={{ JSON.stringify({ contents: [{ parts: [{ text: ${SP}.tts_text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }) }}`,
-  options: { timeout: 45000 },
-}, { credentials: GEM_CRED, onError: 'continueRegularOutput' });
+  options: { timeout: 120000 },
+}, { credentials: GEM_CRED, onError: 'continueRegularOutput', retryOnFail: true, maxTries: 2, waitBetweenTries: 3000 });
 add('🔊 ملف الصوت', 'n8n-nodes-base.code', 2, [4200, 220], { jsCode: src('tts_wav.js') });
 add('🔊 WAV', 'n8n-nodes-base.convertToFile', 1.1, [4420, 220], {
   operation: 'toBinary', sourceProperty: 'wav_b64', binaryPropertyName: 'data', options: { fileName: 'reply.wav', mimeType: 'audio/wav' },
