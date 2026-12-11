@@ -656,4 +656,31 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(nx('Gemini 3: الصوت')[0] === 'الصوت فشل 2؟' && nx('الصوت فشل 2؟')[0] === 'Gemini احتياطي: الصوت' && nx('الصوت فشل 2؟', 1)[0] === '🎤 تفريغ الصوت', 'voice: gemini-3 fail → lite, ok → text');
   check(/gemini-3-flash-preview:/.test(url('Gemini 3: الصوت')) && !/gemini-3\.5-flash:/.test(url('Gemini 3: الصوت')), 'voice: middle tier uses a separate-quota model');
 }
+{
+  // 🇩🇿 دارجة جزائرية (DarijaDZ): كلمات فصحى/مغربية/تونسية/مصرية/شامية تتبدل بالكود، بلا ما نكسرو الدارجة الصحيحة
+  const sv = { L: LANG, M: MSG, S: STATE }; LANG = 'ar'; MSG = { kind: 'text', emoji: true }; STATE = null; SDG.hist = {}; SDG.drafts = {}; SDG.handoffs = {};
+  const dz = (txt) => run('شحال', { reply: txt, action: 'none' });
+  const cases = [
+    ['هل تريد مقاس 42؟ يوجد الأبيض فقط الآن', ['تحب مقاس 42', 'كاين الأبيض برك درك'], ['هل', 'تريد', 'يوجد', 'فقط', 'الآن']],
+    ['سوف نرسل لك الطلبية، لكن التوصيل يطول قليلاً', ['نبعث', 'بصح', 'شوية'], ['سوف', 'لكن', 'قليلاً']],
+    ['هادي ديالك، دابا نبعثوها واخا؟', ['تاعك', 'درك', 'صح؟'], ['ديالك', 'دابا', 'واخا']],
+    ['عندنا برشا موديلات، فما الأبيض وباهي توا', ['بزاف', 'كاين الأبيض', 'مليح', 'درك'], ['برشا', 'فما', 'باهي', 'توا']],
+    ['عايز مقاس ايه؟ كده أحسن أوي', ['حاب', 'هكا', 'بزاف'], ['عايز', 'كده', 'أوي']],
+    ['هيك بيكون منيح كتير', ['هكا', 'مليح', 'بزاف'], ['هيك', 'منيح', 'كتير']],
+    ['الصباط جميل جداً وأيضاً متوفر في 43، لماذا ما تجربش؟', ['بزاف', 'وثاني', 'علاه'], ['جداً', 'أيضاً', 'لماذا']],
+    ['لا يوجد الأحمر لأن نفد، متى تحب نبعثو؟', ['ما كانش', 'خاطر', 'وقتاش'], ['يوجد', 'لأن', 'متى']],
+  ];
+  for (const [inp, must, mustNot] of cases) {
+    const r = dz(inp).reply;
+    check(must.every((x) => r.includes(x)) && mustNot.every((x) => !new RegExp(`(^|[^\\u0621-\\u064A])[وف]?${x}([^\\u0621-\\u064A]|$)`, 'u').test(r)), 'darija_dz: ' + inp + ' → ' + r);
+  }
+  // الدارجة الصحيحة ما تتبدلش (كيف كيف، الغدا، شحال، كاين، وين، أسماء السلع)
+  for (const ok2 of ['واش راك خويا، كاين الأبيض والأسود كيف كيف السومة', 'شحال تلبس؟ نبعثولك غدوة إن شاء الله', 'هاو السنيكرز جلد 👇 بـ 6500 دج', 'وين تحب نبعثوهولك، للدار ولا للمكتب؟']) {
+    const r = dz(ok2); check(r.reply === ok2 && !(r.guard || []).includes('darija_dz'), 'darija_dz: valid Darija untouched: ' + r.reply);
+  }
+  // الفرنسية والعربيزي ما يتمسوش
+  LANG = 'fr'; let r = dz('Bonjour, oui la taille 42 est disponible'); check(r.reply === 'Bonjour, oui la taille 42 est disponible', 'darija_dz: French untouched');
+  LANG = 'ar'; MSG = { script: 'lat', kind: 'text' }; r = dz('salam khoya, kayen 42'); check(r.reply === 'salam khoya, kayen 42', 'darija_dz: Arabizi untouched');
+  LANG = sv.L; MSG = sv.M; STATE = sv.S;
+}
 console.log(`\n${ok} ✅  ${bad} ❌`);
