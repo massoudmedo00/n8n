@@ -109,7 +109,7 @@ check(v.write === 'none' && !/تم تأكيد/.test(v.reply), 'false confirm cla
 // ادعاء إلغاء مع طلبية معلقة
 run('V04 M', { action: 'draft_order', order: { product: 'V04', size: 'M', color: 'بني', wilaya: '16', delivery_type: 'office', name: 'سارة ب', phone: '0661223344', commune: 'القبة' } });
 v = run('ألغيها من فضلك', { reply: 'تم إلغاء طلبيتك', action: 'none' });
-check(v.write === 'order' && v.row['الحالة'] === 'ملغاة', 'cancel claim→cancel');
+check(v.write === 'order' && v.row['الحالة'] === 'ملغاة' && /^لغيتلك الطلبية/.test(v.reply) && !/تم/.test(v.reply), 'cancel claim→cancel: ' + v.reply);
 orders = []; SDG.profiles = {}; SDG.handoffs = {};
 v = run('x', { reply: 'ما فهمتش الصورة، شنو تبغى بالضبط؟ عندنا برشا حوايج، واش تبي تشوف؟', action: 'none' });
 check(v.reply === 'ما فهمتش الصورة، واش تحب بالضبط؟ عندنا بزاف حوايج، واش تحب تشوف؟', 'dialect filter: ' + v.reply);
@@ -390,6 +390,20 @@ check(/9,600/.test(v.reply) && /10,000/.test(v.reply) && !v.guard, 'guard: qty t
   check(/^تمام، بدلتها: المقاس 42/.test(v.reply) && /✏️ طلبيتك بعد التعديل/.test(v.reply) && orders.length === 1, 'modify summary: ' + v.reply);
   v = run('واه باينة هذي', { action: 'confirm_order' });
   check(v.row['رقم_الطلبية'] === id0 && /✏️ الزبون عدّل الطلبية/.test(v.notify) && /المقاس 43 → 42/.test(v.notify) && /التعديل/.test(v.reply) && orders.length === 1, 'modify notify: ' + v.notify);
+  // «نحب نبدل» بلا ما يقول واش (عدة صيغ): ما نبعثوش نفس الطلبية كأنها تبدلت، نسقسيو واش يبدّل؛ ومن بعد القيمة الجديدة تتطبق
+  for (const [t, ai] of [['باغي نبدل', { action: 'none', reply: 'واش حبيت تبدّل بالضبط؟' }], ['نحب نغير الطلبية', { action: 'draft_order', order: {} }], ['je veux modifier', { action: 'none', reply: '' }], ['بدلها', { action: 'confirm_order' }]]) {
+    for (const k of Object.keys(SDG)) if (k !== 'orders') delete SDG[k];
+    const n0 = orders.length; const st0 = orders.find((o) => o['رقم_الطلبية'] === id0)['الحالة'];
+    v = run(t, ai);
+    check(v.write === 'none' && /واش تحب تبدّل في الطلبية/.test(v.reply) && !/بعد التعديل|📋/.test(v.reply) && orders.length === n0 && orders.find((o) => o['رقم_الطلبية'] === id0)['الحالة'] === st0 && v.state.draft.o.mod_of === id0, `modify w/o value asks what (${t}): ` + v.reply);
+  }
+  SDG.drafts = { P1: v.state.draft }; // الحالة تتحفظ في Postgres وترجع في الرسالة الجاية
+  v = run('مقاس 44', { action: 'none', reply: '' }); // حتى كي المساعد ما يفهمش
+  check(v.write === 'order' && v.row['رقم_الطلبية'] === id0 && v.row['المقاس'] === '44' && /المقاس 42 → 44/.test(v.row['ملاحظات']) && !/بلا تبديل/.test(v.row['ملاحظات']), 'modify after asking applies value: ' + JSON.stringify(v.row));
+  // الحارس ما يمسّش ملخص التعديل ✏️ (الإيموجي 👤 📍 💵 يبقاو) حتى كي الزبون ما يستعملش الإيموجي
+  { const m0 = MSG; MSG = { kind: 'text', emoji: false, script: 'ar' }; v = run('واه بصح بدلها 43', { action: 'draft_order', order: { size: '43' } }); MSG = m0;
+    check(/^تمام، بدلتها: المقاس 43/.test(v.reply) && /✏️ طلبيتك بعد التعديل/.test(v.reply) && /👤/.test(v.reply) && /📍/.test(v.reply) && /💵/.test(v.reply), 'guard keeps ✏️ summary emojis: ' + v.reply); }
+  v = run('واه أكدها', { action: 'confirm_order' });
   v = run('نقدر نبدل إذا ما جاش المقاس؟', { action: 'none', reply: 'إيه التبديل مقبول خلال 3 أيام' });
   check(v.write === 'none' && /التبديل/.test(v.reply), 'exchange question is not a modification: ' + v.reply);
   v = run('نحب واحد آخر بني مقاس 44', { action: 'draft_order', order: { ...full, size: '44', color: 'بني' } });
